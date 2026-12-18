@@ -5,7 +5,7 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 @Environment(EnvType.CLIENT)
 public final class SiteBlock {
@@ -61,12 +61,12 @@ public final class SiteBlock {
       }
    }
 
-   public static void draw(GuiGraphics g, Font font, MapData.Block b, int[] r, int layer, boolean you, boolean dest, boolean next, boolean hud, String markType) {
+   public static void draw(GuiGraphicsExtractor g, Font font, MapData.Block b, int[] r, int layer, boolean you, boolean dest, boolean next, boolean hud, String markType) {
       draw(g, font, b, r, layer, you, dest, next, hud, markType, null);
    }
 
    public static void draw(
-      GuiGraphics g,
+      GuiGraphicsExtractor g,
       Font font,
       MapData.Block b,
       int[] r,
@@ -105,7 +105,7 @@ public final class SiteBlock {
       }
    }
 
-   private static void body(GuiGraphics g, MapData.Block b, int[] r, int w, int h) {
+   private static void body(GuiGraphicsExtractor g, MapData.Block b, int[] r, int w, int h) {
       int i = Style.cell(b);
       boolean flag = plain(b);
       int j = Ui.mix(-16316144, i, flag ? 0.22F : 0.46F);
@@ -123,7 +123,7 @@ public final class SiteBlock {
       return b.type == null || "residential".equals(b.type) || b.isPipe;
    }
 
-   private static void fit(GuiGraphics g, Font font, MapData.Block b, int[] r, int slot, boolean hud) {
+   private static void fit(GuiGraphicsExtractor g, Font font, MapData.Block b, int[] r, int slot, boolean hud) {
       int i = r[2] - r[0];
       int j = r[3] - r[1];
       int k = strip(i, j, b.vertical(), hud);
@@ -199,11 +199,11 @@ public final class SiteBlock {
       return Math.min(j1, Math.max(l, Math.min(i1, k)));
    }
 
-   private static void title(GuiGraphics g, Font font, String name, String floor, int x, int y, int w, int h, boolean hud) {
+   private static void title(GuiGraphicsExtractor g, Font font, String name, String floor, int x, int y, int w, int h, boolean hud) {
       title(g, font, name, floor, x, y, w, h, hud, 0);
    }
 
-   private static void title(GuiGraphics g, Font font, String name, String floor, int x, int y, int w, int h, boolean hud, int hole) {
+   private static void title(GuiGraphicsExtractor g, Font font, String name, String floor, int x, int y, int w, int h, boolean hud, int hole) {
       if (w >= 2 && h >= 2) {
          int i = Math.min(w, h) < 20 ? 1 : Math.max(2, Math.min(5, Math.min(w, h) / 8));
          int j = x + i;
@@ -241,7 +241,7 @@ public final class SiteBlock {
       }
    }
 
-   private static void label(GuiGraphics g, Font font, String s, int x, int y, int w, int h, int color) {
+   private static void label(GuiGraphicsExtractor g, Font font, String s, int x, int y, int w, int h, int color) {
       if (s != null && !s.isEmpty() && w >= 2 && h >= 2) {
          int i = Math.max(1, font.width(s));
          float f = Math.min(1.0F, Math.min((float)w / i, h / 9.0F));
@@ -255,7 +255,7 @@ public final class SiteBlock {
       }
    }
 
-   private static void flightIcon(GuiGraphics g, MapData.Block b, int[] r, int slot, String pos, int maxS, boolean hud) {
+   private static void flightIcon(GuiGraphicsExtractor g, MapData.Block b, int[] r, int slot, String pos, int maxS, boolean hud) {
       MapData.Flight mapdata$flight = flightOf(b, pos);
       if (mapdata$flight != null) {
          boolean flag = !b.flightBlocked(slot, mapdata$flight.pos);
@@ -296,7 +296,7 @@ public final class SiteBlock {
       return Math.max(lo + pad, Math.min(hi - pad - s, v));
    }
 
-   private static void tunnels(GuiGraphics g, MapData.Block b, int[] r, int slot, boolean hud) {
+   private static void tunnels(GuiGraphicsExtractor g, MapData.Block b, int[] r, int slot, boolean hud) {
       int i = r[2] - r[0];
       int j = r[3] - r[1];
       if (Math.min(i, j) >= (hud ? 10 : 18)) {
@@ -381,7 +381,7 @@ public final class SiteBlock {
       return hi < lo ? lo : Math.max(lo, Math.min(hi, v));
    }
 
-   private static void drawIcon(GuiGraphics g, String name, int x, int y, int s, int col, boolean hud, boolean outline) {
+   private static void drawIcon(GuiGraphicsExtractor g, String name, int x, int y, int s, int col, boolean hud, boolean outline) {
       boolean flag = outline && (hud ? s >= 5 : s >= 18);
       SiteIcons.draw(g, name, x, y, s, col, flag);
    }
@@ -404,14 +404,14 @@ public final class SiteBlock {
       return null;
    }
 
-   private static void border(GuiGraphics g, int[] r, int c, int t) {
+   private static void border(GuiGraphicsExtractor g, int[] r, int c, int t) {
       g.fill(r[0], r[1], r[2], r[1] + t, c);
       g.fill(r[0], r[3] - t, r[2], r[3], c);
       g.fill(r[0], r[1], r[0] + t, r[3], c);
       g.fill(r[2] - t, r[1], r[2], r[3], c);
    }
 
-   private static void corners(GuiGraphics g, int[] r, int c) {
+   private static void corners(GuiGraphicsExtractor g, int[] r, int c) {
       int i = Math.max(3, Math.min(6, Math.min(r[2] - r[0], r[3] - r[1]) / 4));
       g.fill(r[0], r[1], r[0] + i, r[1] + 1, c);
       g.fill(r[0], r[1], r[0] + 1, r[1] + i, c);

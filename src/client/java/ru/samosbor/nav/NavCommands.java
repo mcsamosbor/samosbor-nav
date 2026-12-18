@@ -5,7 +5,7 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,103 +22,114 @@ public final class NavCommands {
          .register(
             (dispatcher, access) -> {
                dispatcher.register(
-                  ClientCommandManager.literal("sbcal")
+                  ClientCommands.literal("sbcal")
                      .then(
-                        ClientCommandManager.argument("rest", StringArgumentType.greedyString())
+                        ClientCommands.argument("rest", StringArgumentType.greedyString())
                            .executes(ctx -> parseCal(StringArgumentType.getString(ctx, "rest")))
                      )
                );
-               dispatcher.register(ClientCommandManager.literal("sblist").executes(ctx -> list()));
-               dispatcher.register(ClientCommandManager.literal("sbcalreset").executes(ctx -> {
+               dispatcher.register(ClientCommands.literal("sblist").executes(ctx -> list()));
+               dispatcher.register(ClientCommands.literal("sbcalreset").executes(ctx -> {
                   CalibStore.clear();
                   msg("калибровка стёрта");
                   return 1;
                }));
-               dispatcher.register(ClientCommandManager.literal("sbprobe").executes(ctx -> probe()));
+               dispatcher.register(ClientCommands.literal("sbprobe").executes(ctx -> probe()));
                dispatcher.register(
-                  ClientCommandManager.literal("sbgrid")
+                  ClientCommands.literal("sbgrid")
                      .executes(ctx -> gridShow())
                      .then(
-                        ClientCommandManager.argument("rest", StringArgumentType.greedyString())
+                        ClientCommands.argument("rest", StringArgumentType.greedyString())
                            .executes(ctx -> gridApply(StringArgumentType.getString(ctx, "rest")))
                      )
                );
-               dispatcher.register(ClientCommandManager.literal("sbgridreload").executes(ctx -> {
+               dispatcher.register(ClientCommands.literal("sbgridreload").executes(ctx -> {
                   GridConfig.load();
                   msg("сетка из файла: " + GridConfig.summary());
                   return 1;
                }));
-               dispatcher.register(ClientCommandManager.literal("sbgridreset").executes(ctx -> {
+               dispatcher.register(ClientCommands.literal("sbgridreset").executes(ctx -> {
                   GridConfig.reset();
                   msg("сетка сброшена: " + GridConfig.summary());
                   return 1;
                }));
-               dispatcher.register(ClientCommandManager.literal("sbcancel").executes(ctx -> {
+               dispatcher.register(ClientCommands.literal("sbcancel").executes(ctx -> {
                   NavApp.clearRoute();
                   msg("маршрут сброшен");
                   return 1;
                }));
-               dispatcher.register(ClientCommandManager.literal("sbmap").executes(ctx -> {
+               dispatcher.register(ClientCommands.literal("sbmap").executes(ctx -> {
                   msg("карта HUD: " + GridConfig.cycleMap());
                   return 1;
-               }).then(ClientCommandManager.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
+               }).then(ClientCommands.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
                   msg("карта HUD: " + GridConfig.setMap(StringArgumentType.getString(ctx, "rest")));
                   return 1;
                })));
-               dispatcher.register(ClientCommandManager.literal("sbfollow").executes(ctx -> {
+               dispatcher.register(ClientCommands.literal("sbfollow").executes(ctx -> {
                   RouteFollow.enabled = !RouteFollow.enabled;
                   msg(Words.guideStatus(RouteFollow.enabled));
                   return 1;
                }));
                dispatcher.register(
-                  ClientCommandManager.literal("sbadd")
+                  ClientCommands.literal("sbadd")
                      .then(
-                        ClientCommandManager.argument("rest", StringArgumentType.greedyString())
+                        ClientCommands.argument("rest", StringArgumentType.greedyString())
                            .executes(ctx -> atlasAdd(StringArgumentType.getString(ctx, "rest")))
                      )
                );
                dispatcher.register(
-                  ClientCommandManager.literal("sbdel").then(ClientCommandManager.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
+                  ClientCommands.literal("sbdel").then(ClientCommands.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
                      msg(AtlasStore.remove(StringArgumentType.getString(ctx, "rest")));
                      return 1;
                   }))
                );
-               dispatcher.register(ClientCommandManager.literal("sbatlas").executes(ctx -> atlasList()));
+               var world = ClientCommands.literal("sbworld").executes(ctx -> {
+                  msg("карта: " + GridConfig.mapName() + " · сменить: /sbworld main или /sbworld pve");
+                  return 1;
+               });
+               for (String id : GridConfig.MAP_IDS) {
+                  world.then(ClientCommands.literal(id).executes(ctx -> {
+                     msg(GridConfig.setWorld(id));
+                     return 1;
+                  }));
+               }
+               dispatcher.register(world);
+               dispatcher.register(ClientCommands.literal("sbatlas").executes(ctx -> atlasList()));
                dispatcher.register(
-                  ClientCommandManager.literal("sblink")
+                  ClientCommands.literal("sblink")
                      .then(
-                        ClientCommandManager.argument("rest", StringArgumentType.greedyString())
+                        ClientCommands.argument("rest", StringArgumentType.greedyString())
                            .executes(ctx -> atlasLink(StringArgumentType.getString(ctx, "rest")))
                      )
                );
-               dispatcher.register(ClientCommandManager.literal("sbnav").executes(ctx -> {
-                  Minecraft.getInstance().setScreen(new NavScreen());
+               dispatcher.register(ClientCommands.literal("sbnav").executes(ctx -> {
+                  Minecraft.getInstance().gui.setScreen(new NavScreen());
                   return 1;
                }));
                dispatcher.register(
-                  ClientCommandManager.literal("sbvoice")
+                  ClientCommands.literal("sbvoice")
                      .executes(ctx -> voice(""))
                      .then(
-                        ClientCommandManager.argument("rest", StringArgumentType.greedyString())
+                        ClientCommands.argument("rest", StringArgumentType.greedyString())
                            .executes(ctx -> voice(StringArgumentType.getString(ctx, "rest")))
                      )
                );
-               dispatcher.register(ClientCommandManager.literal("sbzones").executes(ctx -> {
+               dispatcher.register(ClientCommands.literal("sbzones").executes(ctx -> {
                   msg(ZoneEditor.toggle());
                   return 1;
-               }).then(ClientCommandManager.literal("reset").executes(ctx -> {
+               }).then(ClientCommands.literal("reset").executes(ctx -> {
                   msg(ZoneEditor.resetLooked());
                   return 1;
-               })).then(ClientCommandManager.literal("resetall").executes(ctx -> {
+               })).then(ClientCommands.literal("resetall").executes(ctx -> {
                   msg(ZoneEditor.resetAll());
                   return 1;
-               })).then(ClientCommandManager.literal("size").then(ClientCommandManager.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
+               })).then(ClientCommands.literal("size").then(ClientCommands.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
                   msg(ZoneEditor.setSize(StringArgumentType.getString(ctx, "rest")));
                   return 1;
-               }))).then(ClientCommandManager.literal("pos").then(ClientCommandManager.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
+               }))).then(ClientCommands.literal("pos").then(ClientCommands.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
                   msg(ZoneEditor.setPos(StringArgumentType.getString(ctx, "rest")));
                   return 1;
-               }))).then(ClientCommandManager.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
+               }))).then(ClientCommands.argument("rest", StringArgumentType.greedyString()).executes(ctx -> {
                   msg(GridConfig.applyLine(StringArgumentType.getString(ctx, "rest")));
                   return 1;
                })));
@@ -346,6 +357,10 @@ public final class NavCommands {
 
    private static int gridShow() {
       msg(GridConfig.summary());
+      LocalPlayer localplayer = Minecraft.getInstance().player;
+      if (localplayer != null) {
+         msg(String.format("карта: %s · мир %s · xyz %.1f %.1f %.1f", GridConfig.mapName(), localplayer.level().dimension().identifier(), localplayer.getX(), localplayer.getY(), localplayer.getZ()));
+      }
       msg("вставь: /sbgrid X0=-28 Z0=-15   файл сам подхватится");
       return 1;
    }
@@ -446,7 +461,7 @@ public final class NavCommands {
    private static void msg(String s) {
       LocalPlayer localplayer = Minecraft.getInstance().player;
       if (localplayer != null) {
-         localplayer.displayClientMessage(Component.literal("§bнавигатор §8· §f" + s), false);
+         localplayer.sendSystemMessage(Component.literal("§bнавигатор §8· §f" + s));
       }
    }
 }

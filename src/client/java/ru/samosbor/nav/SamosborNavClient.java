@@ -1,14 +1,13 @@
 package ru.samosbor.nav;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.platform.InputConstants.Key;
 import com.mojang.blaze3d.platform.InputConstants.Type;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.fabric.api.event.client.player.ClientPreAttackCallback;
@@ -40,8 +39,7 @@ public class SamosborNavClient implements ClientModInitializer {
    static KeyMapping skipStep;
 
    private static boolean undo() {
-      Window window = Minecraft.getInstance().getWindow();
-      return InputConstants.isKeyDown(window, 340) || InputConstants.isKeyDown(window, 344);
+      return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
    }
 
    public static String keySignature() {
@@ -53,7 +51,7 @@ public class SamosborNavClient implements ClientModInitializer {
          return "?";
       }
 
-      String s = latinKey(KeyBindingHelper.getBoundKeyOf(m));
+      String s = latinKey(KeyMappingHelper.getBoundKeyOf(m));
       if (s != null) {
          return s;
       }
@@ -62,30 +60,36 @@ public class SamosborNavClient implements ClientModInitializer {
       return s1.isEmpty() ? "?" : s1;
    }
 
+   /** Латинская подпись клавиши независимо от раскладки; коды в 26.x — сканкоды SDL, а не символы. */
    private static String latinKey(Key k) {
-      if (k != null && k.getType() == Type.KEYSYM) {
-         int i = k.getValue();
-         if ((i < 65 || i > 90) && (i < 48 || i > 57)) {
-            return switch (i) {
-               case 39 -> "'";
-               case 44 -> ",";
-               case 45 -> "-";
-               case 46 -> ".";
-               case 47 -> "/";
-               case 59 -> ";";
-               case 61 -> "=";
-               case 91 -> "[";
-               case 92 -> "\\";
-               case 93 -> "]";
-               case 96 -> "`";
-               default -> null;
-            };
-         } else {
-            return String.valueOf((char)i);
-         }
-      } else {
+      if (k == null || k.getType() != Type.KEYBOARD) {
          return null;
       }
+
+      int i = k.getValue();
+      if (i >= InputConstants.KEY_A && i <= InputConstants.KEY_Z) {
+         return String.valueOf((char)('A' + i - InputConstants.KEY_A));
+      }
+
+      if (i >= InputConstants.KEY_1 && i <= InputConstants.KEY_9) {
+         return String.valueOf((char)('1' + i - InputConstants.KEY_1));
+      }
+
+      return switch (i) {
+         case InputConstants.KEY_0 -> "0";
+         case InputConstants.KEY_APOSTROPHE -> "'";
+         case InputConstants.KEY_COMMA -> ",";
+         case InputConstants.KEY_MINUS -> "-";
+         case InputConstants.KEY_PERIOD -> ".";
+         case InputConstants.KEY_SLASH -> "/";
+         case InputConstants.KEY_SEMICOLON -> ";";
+         case InputConstants.KEY_EQUALS -> "=";
+         case InputConstants.KEY_LBRACKET -> "[";
+         case InputConstants.KEY_BACKSLASH -> "\\";
+         case InputConstants.KEY_RBRACKET -> "]";
+         case InputConstants.KEY_GRAVE -> "`";
+         default -> null;
+      };
    }
 
    @Override
@@ -100,16 +104,17 @@ public class SamosborNavClient implements ClientModInitializer {
       ServerLoc.register();
       MapData.ensure(ok -> {});
       category = Category.register(Identifier.fromNamespaceAndPath("samosbor-nav", "main"));
-      open = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.open", Type.KEYSYM, 79, category));
-      toggle = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.toggle", Type.KEYSYM, 45, category));
-      cancel = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.cancel", Type.KEYSYM, 92, category));
-      mapPos = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.map", Type.KEYSYM, 39, category));
-      zoomIn = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.zoom-in", Type.KEYSYM, 266, category));
-      zoomOut = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.zoom-out", Type.KEYSYM, 267, category));
-      voice = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.voice", Type.KEYSYM, 61, category));
-      skipFloor = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.skip-floor", Type.KEYSYM, 91, category));
-      skipBlock = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.skip-block", Type.KEYSYM, 93, category));
-      skipStep = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.samosbor-nav.skip-step", Type.KEYSYM, 59, category));
+      // Не O: в 26.x это ванильный список друзей. Имя сменено с .open, чтобы старая привязка O не подхватилась из options.txt.
+      open = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.menu", Type.KEYBOARD, InputConstants.KEY_K, category));
+      toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.toggle", Type.KEYBOARD, InputConstants.KEY_MINUS, category));
+      cancel = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.cancel", Type.KEYBOARD, InputConstants.KEY_BACKSLASH, category));
+      mapPos = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.map", Type.KEYBOARD, InputConstants.KEY_APOSTROPHE, category));
+      zoomIn = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.zoom-in", Type.KEYBOARD, InputConstants.KEY_PAGEUP, category));
+      zoomOut = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.zoom-out", Type.KEYBOARD, InputConstants.KEY_PAGEDOWN, category));
+      voice = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.voice", Type.KEYBOARD, InputConstants.KEY_EQUALS, category));
+      skipFloor = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.skip-floor", Type.KEYBOARD, InputConstants.KEY_LBRACKET, category));
+      skipBlock = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.skip-block", Type.KEYBOARD, InputConstants.KEY_RBRACKET, category));
+      skipStep = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.skip-step", Type.KEYBOARD, InputConstants.KEY_SEMICOLON, category));
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("samosbor-nav", "hud"), NavHud::render);
       NavCommands.register();
       ClientPreAttackCallback.EVENT.register((client, player, clicks) -> ZoneEditor.onAttack(client, player, clicks));
@@ -133,13 +138,13 @@ public class SamosborNavClient implements ClientModInitializer {
          }
 
          while (open.consumeClick()) {
-            if (client.screen == null) {
-               client.setScreen(new NavScreen());
+            if (client.gui.screen() == null) {
+               client.gui.setScreen(new NavScreen());
             }
          }
 
          while (cancel.consumeClick()) {
-            if (!(client.screen instanceof NavScreen)) {
+            if (!(client.gui.screen() instanceof NavScreen)) {
                NavApp.clearRoute();
                hint(client, "маршрут сброшен");
             }
@@ -154,13 +159,13 @@ public class SamosborNavClient implements ClientModInitializer {
          }
 
          while (zoomIn.consumeClick()) {
-            if (client.screen == null) {
+            if (client.gui.screen() == null) {
                hint(client, GridConfig.nudgeHudZoom(1));
             }
          }
 
          while (zoomOut.consumeClick()) {
-            if (client.screen == null) {
+            if (client.gui.screen() == null) {
                hint(client, GridConfig.nudgeHudZoom(-1));
             }
          }
@@ -170,19 +175,19 @@ public class SamosborNavClient implements ClientModInitializer {
          }
 
          while (skipFloor.consumeClick()) {
-            if (client.screen == null) {
+            if (client.gui.screen() == null) {
                hint(client, undo() ? Detour.undoLast() : Detour.skipFloor());
             }
          }
 
          while (skipBlock.consumeClick()) {
-            if (client.screen == null) {
+            if (client.gui.screen() == null) {
                hint(client, undo() ? Detour.undoLast() : Detour.skipBlock());
             }
          }
 
          while (skipStep.consumeClick()) {
-            if (client.screen == null) {
+            if (client.gui.screen() == null) {
                hint(client, undo() ? Detour.undoLast() : Detour.skipStep());
             }
          }
@@ -194,7 +199,7 @@ public class SamosborNavClient implements ClientModInitializer {
    private static void hint(Minecraft client, String text) {
       LocalPlayer localplayer = client.player;
       if (localplayer != null) {
-         localplayer.displayClientMessage(Component.literal("§bнавигатор §8· §7" + text), true);
+         localplayer.sendOverlayMessage(Component.literal("§bнавигатор §8· §7" + text));
       }
    }
 }

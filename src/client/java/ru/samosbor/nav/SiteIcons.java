@@ -5,7 +5,7 @@ import java.util.Map;
 import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -66,19 +66,19 @@ public final class SiteIcons {
       }
    }
 
-   public static void draw(GuiGraphics g, String name, int x, int y, int size, int color) {
+   public static void draw(GuiGraphicsExtractor g, String name, int x, int y, int size, int color) {
       blit(g, name, x, y, size, color, size >= 18);
    }
 
-   public static void draw(GuiGraphics g, String name, int x, int y, int size, int color, boolean outline) {
+   public static void draw(GuiGraphicsExtractor g, String name, int x, int y, int size, int color, boolean outline) {
       blit(g, name, x, y, size, color, outline);
    }
 
-   public static void pin(GuiGraphics g, String name, int x, int y, int size, int color) {
+   public static void pin(GuiGraphicsExtractor g, String name, int x, int y, int size, int color) {
       blit(g, name, x, y, size, color, size >= 5);
    }
 
-   private static void blit(GuiGraphics g, String name, int x, int y, int size, int color, boolean outline) {
+   private static void blit(GuiGraphicsExtractor g, String name, int x, int y, int size, int color, boolean outline) {
       if (has(name) && size >= 4) {
          Identifier identifier = IDS.computeIfAbsent(name, n -> Identifier.fromNamespaceAndPath("samosbor-nav", "icons/" + n));
          if (outline) {

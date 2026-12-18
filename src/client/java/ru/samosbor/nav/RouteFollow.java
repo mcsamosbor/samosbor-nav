@@ -178,7 +178,7 @@ public final class RouteFollow {
    private static void hint(Minecraft mc, String text) {
       LocalPlayer localplayer = mc.player;
       if (localplayer != null) {
-         localplayer.displayClientMessage(Component.literal("§6навигатор §8· §7" + text), true);
+         localplayer.sendOverlayMessage(Component.literal("§6навигатор §8· §7" + text));
       }
    }
 }

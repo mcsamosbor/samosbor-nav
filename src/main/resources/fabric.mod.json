@@ -1,1 +1,25 @@
-{"schemaVersion":1,"id":"samosbor-nav","version":"1.2.6","name":"Samosbor Nav","description":"Навигатор гигахрущёвки: те же корпуса и маршрут, что на карте сайта.","authors":["nemoza."],"contact":{"homepage":"https://samosbor.online"},"license":"MIT","environment":"client","entrypoints":{"main":["ru.samosbor.nav.SamosborNav"],"client":["ru.samosbor.nav.SamosborNavClient"]},"depends":{"fabricloader":"\u003e\u003d0.19.3","minecraft":"~1.21.11","java":"\u003e\u003d21","fabric-api":"*"},"jars":[{"file":"META-INF/jars/jlayer-1.0.1.jar"}]}
+{
+	"schemaVersion": 1,
+	"id": "samosbor-nav",
+	"version": "${version}",
+	"name": "Samosbor Nav",
+	"description": "Навигатор гигахрущёвки: те же корпуса и маршрут, что на карте сайта.",
+	"authors": ["nemoza."],
+	"contact": {
+		"homepage": "https://samosbor.online",
+		"sources": "https://github.com/mcsamosbor/samosbor-nav",
+		"issues": "https://github.com/mcsamosbor/samosbor-nav/issues"
+	},
+	"license": "MIT",
+	"environment": "client",
+	"entrypoints": {
+		"main": ["ru.samosbor.nav.SamosborNav"],
+		"client": ["ru.samosbor.nav.SamosborNavClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.19.3",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

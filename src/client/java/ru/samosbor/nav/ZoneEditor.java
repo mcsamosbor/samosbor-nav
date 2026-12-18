@@ -57,7 +57,7 @@ public final class ZoneEditor {
    }
 
    public static boolean onAttack(Minecraft mc, LocalPlayer p, int clicks) {
-      if (on && p != null && mc.screen == null) {
+      if (on && p != null && mc.gui.screen() == null) {
          if (clicks != 0) {
             begin(p);
          } else if (dragging != null) {

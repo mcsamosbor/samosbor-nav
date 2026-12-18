@@ -4,7 +4,7 @@ import java.util.Locale;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.util.Util;
 import org.joml.Matrix3x2fStack;
 
@@ -119,19 +119,19 @@ public final class Ui {
       return (float)((1.0 - Math.cos(t * Math.PI)) / 2.0);
    }
 
-   public static void hLine(GuiGraphics g, int x, int y, int w, int color) {
+   public static void hLine(GuiGraphicsExtractor g, int x, int y, int w, int color) {
       if (w > 0) {
          g.fill(x, y, x + w, y + 1, color);
       }
    }
 
-   public static void vLine(GuiGraphics g, int x, int y, int h, int color) {
+   public static void vLine(GuiGraphicsExtractor g, int x, int y, int h, int color) {
       if (h > 0) {
          g.fill(x, y, x + 1, y + h, color);
       }
    }
 
-   public static void box(GuiGraphics g, int x, int y, int w, int h, int color) {
+   public static void box(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
       if (w > 0 && h > 0) {
          hLine(g, x, y, w, color);
          hLine(g, x, y + h - 1, w, color);
@@ -140,17 +140,17 @@ public final class Ui {
       }
    }
 
-   public static void scrim(GuiGraphics g, int x, int y, int w, int h, int top, int bottom) {
+   public static void scrim(GuiGraphicsExtractor g, int x, int y, int w, int h, int top, int bottom) {
       if (w > 0 && h > 0) {
          g.fillGradient(x, y, x + w, y + h, top, bottom);
       }
    }
 
-   public static void glass(GuiGraphics g, int x, int y, int w, int h, int accent) {
+   public static void glass(GuiGraphicsExtractor g, int x, int y, int w, int h, int accent) {
       glass(g, x, y, w, h, accent, false);
    }
 
-   public static void glass(GuiGraphics g, int x, int y, int w, int h, int accent, boolean lamp) {
+   public static void glass(GuiGraphicsExtractor g, int x, int y, int w, int h, int accent, boolean lamp) {
       if (w > 0 && h > 0) {
          if (Math.min(w, h) < 40) {
             instrument(g, x, y, w, h);
@@ -168,7 +168,7 @@ public final class Ui {
       }
    }
 
-   public static void instrument(GuiGraphics g, int x, int y, int w, int h) {
+   public static void instrument(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       if (w > 0 && h > 0) {
          g.fill(x, y, x + w, y + h, -15330030);
          box(g, x, y, w, h, -11909832);
@@ -183,7 +183,7 @@ public final class Ui {
       return new int[]{x + 4, y + 4, w - 4 - 4, h - 4 - 4};
    }
 
-   public static void gadget(GuiGraphics g, int x, int y, int w, int h, int accent) {
+   public static void gadget(GuiGraphicsExtractor g, int x, int y, int w, int h, int accent) {
       if (w >= 16 && h >= 16) {
          g.fill(x, y, x + w, y + h, -14014694);
          box(g, x, y, w, h, -11909832);
@@ -196,7 +196,7 @@ public final class Ui {
       }
    }
 
-   public static void clip(GuiGraphics g, int x, int y, int w, int h, Runnable body) {
+   public static void clip(GuiGraphicsExtractor g, int x, int y, int w, int h, Runnable body) {
       if (w > 0 && h > 0) {
          g.enableScissor(x, y, x + w, y + h);
 
@@ -216,7 +216,7 @@ public final class Ui {
       return midY(y, h, 8) + 1;
    }
 
-   public static void rivetRow(GuiGraphics g, int x, int y, int w, int step) {
+   public static void rivetRow(GuiGraphicsExtractor g, int x, int y, int w, int step) {
       if (w >= 8 && step >= 8) {
          for (int i = x; i + 3 < x + w; i += step) {
             screw(g, i, y);
@@ -224,26 +224,26 @@ public final class Ui {
       }
    }
 
-   public static void screws(GuiGraphics g, int x, int y, int w, int h) {
+   public static void screws(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       screw(g, x + 3, y + 3);
       screw(g, x + w - 6, y + 3);
       screw(g, x + 3, y + h - 6);
       screw(g, x + w - 6, y + h - 6);
    }
 
-   private static void screw(GuiGraphics g, int x, int y) {
+   private static void screw(GuiGraphicsExtractor g, int x, int y) {
       Skin.bolt(g, x, y);
    }
 
-   public static void lamp(GuiGraphics g, int x, int y, int color, boolean on) {
+   public static void lamp(GuiGraphicsExtractor g, int x, int y, int color, boolean on) {
       lamp(g, x, y, color, on, on ? 1200 : 0, 6);
    }
 
-   public static void lamp(GuiGraphics g, int x, int y, int color, boolean on, int periodMs) {
+   public static void lamp(GuiGraphicsExtractor g, int x, int y, int color, boolean on, int periodMs) {
       lamp(g, x, y, color, on, periodMs, 6);
    }
 
-   public static void lamp(GuiGraphics g, int x, int y, int color, boolean on, int periodMs, int size) {
+   public static void lamp(GuiGraphicsExtractor g, int x, int y, int color, boolean on, int periodMs, int size) {
       int i = Math.max(6, size);
       Skin.led(g, x, y, i, color, on);
       if (on && periodMs > 0 && i >= 6) {
@@ -252,7 +252,7 @@ public final class Ui {
       }
    }
 
-   public static void gauge(GuiGraphics g, int x, int y, int w, int h, float k, int color) {
+   public static void gauge(GuiGraphicsExtractor g, int x, int y, int w, int h, float k, int color) {
       if (w >= 12 && h >= 6) {
          k = Math.max(0.0F, Math.min(1.0F, k));
          g.fill(x, y, x + w, y + h, -16119545);
@@ -279,7 +279,7 @@ public final class Ui {
       }
    }
 
-   public static void well(GuiGraphics g, int x, int y, int w, int h, boolean active) {
+   public static void well(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean active) {
       if (w > 0 && h > 0) {
          if (w >= 16 && h >= 14) {
             Skin.inset(g, x, y, w, h);
@@ -296,11 +296,11 @@ public final class Ui {
       }
    }
 
-   public static void plate(GuiGraphics g, int x, int y, int w, int h, boolean hover, boolean on, int accent) {
+   public static void plate(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean hover, boolean on, int accent) {
       plate(g, x, y, w, h, hover ? 1.0F : 0.0F, on, accent);
    }
 
-   public static void plate(GuiGraphics g, int x, int y, int w, int h, float hoverK, boolean on, int accent) {
+   public static void plate(GuiGraphicsExtractor g, int x, int y, int w, int h, float hoverK, boolean on, int accent) {
       if (w > 0 && h > 0) {
          if (accent == 0) {
             accent = -2057678;
@@ -332,7 +332,7 @@ public final class Ui {
       }
    }
 
-   public static void corners(GuiGraphics g, int x, int y, int w, int h, int len, int color) {
+   public static void corners(GuiGraphicsExtractor g, int x, int y, int w, int h, int len, int color) {
       if (w >= len * 2 && h >= len * 2) {
          hLine(g, x, y, len, color);
          vLine(g, x, y, len, color);
@@ -345,11 +345,11 @@ public final class Ui {
       }
    }
 
-   public static int caps(GuiGraphics g, Font font, String s, int x, int y, int color, int gap) {
+   public static int caps(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color, int gap) {
       return capsFit(g, font, s, x, y, color, gap, Integer.MAX_VALUE);
    }
 
-   public static int capsFit(GuiGraphics g, Font font, String s, int x, int y, int color, int gap, int maxW) {
+   public static int capsFit(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color, int gap, int maxW) {
       if (s != null && !s.isEmpty() && maxW > 0) {
          String sx = s.toUpperCase(Locale.ROOT);
          int i = font.width("…") + gap;
@@ -362,13 +362,13 @@ public final class Ui {
             int i1 = flag ? l - gap : l + i - gap;
             if (j - x + i1 > maxW) {
                if (j - x + font.width("…") <= maxW) {
-                  g.drawString(font, "…", j, y, color, false);
+                  g.text(font, "…", j, y, color, false);
                   j += font.width("…") + gap;
                }
                break;
             }
 
-            g.drawString(font, s1, j, y, color, false);
+            g.text(font, s1, j, y, color, false);
             j += l;
          }
 
@@ -393,17 +393,17 @@ public final class Ui {
       }
    }
 
-   public static void ink(GuiGraphics g, Font font, String s, int x, int y, int color) {
+   public static void ink(GuiGraphicsExtractor g, Font font, String s, int x, int y, int color) {
       if (s != null && !s.isEmpty()) {
-         g.drawString(font, s, x - 1, y, -15922168, false);
-         g.drawString(font, s, x + 1, y, -15922168, false);
-         g.drawString(font, s, x, y - 1, -15922168, false);
-         g.drawString(font, s, x, y + 1, -15922168, false);
-         g.drawString(font, s, x, y, color, false);
+         g.text(font, s, x - 1, y, -15922168, false);
+         g.text(font, s, x + 1, y, -15922168, false);
+         g.text(font, s, x, y - 1, -15922168, false);
+         g.text(font, s, x, y + 1, -15922168, false);
+         g.text(font, s, x, y, color, false);
       }
    }
 
-   public static void full(GuiGraphics g, Font font, String s, int x, int y, int maxW, int maxH, int color) {
+   public static void full(GuiGraphicsExtractor g, Font font, String s, int x, int y, int maxW, int maxH, int color) {
       if (s != null && !s.isEmpty() && maxW >= 2 && maxH >= 2) {
          int i = Math.max(1, font.width(s));
          float f = Math.min(1.0F, Math.min((float)maxW / i, maxH / 9.0F));
@@ -415,7 +415,7 @@ public final class Ui {
          matrix3x2fstack.pushMatrix();
          matrix3x2fstack.translate(x, y);
          matrix3x2fstack.scale(f, f);
-         g.drawString(font, s, 0, 0, color, false);
+         g.text(font, s, 0, 0, color, false);
          matrix3x2fstack.popMatrix();
       }
    }
@@ -443,38 +443,38 @@ public final class Ui {
       }
    }
 
-   public static int text(GuiGraphics g, Font font, String s, int x, int y, int maxW, int color) {
+   public static int text(GuiGraphicsExtractor g, Font font, String s, int x, int y, int maxW, int color) {
       String sx = fit(font, s, maxW);
       if (sx.isEmpty()) {
          return 0;
       }
 
-      g.drawString(font, sx, x, y, color, false);
+      g.text(font, sx, x, y, color, false);
       return font.width(sx);
    }
 
-   public static int textMid(GuiGraphics g, Font font, String s, int x, int y, int w, int color) {
+   public static int textMid(GuiGraphicsExtractor g, Font font, String s, int x, int y, int w, int color) {
       String sx = fit(font, s, w);
       if (sx.isEmpty()) {
          return 0;
       }
 
-      g.drawString(font, sx, x + Math.max(0, (w - font.width(sx)) / 2), y, color, false);
+      g.text(font, sx, x + Math.max(0, (w - font.width(sx)) / 2), y, color, false);
       return font.width(sx);
    }
 
-   public static int label(GuiGraphics g, Font font, String s, int x, int y, int w, int h, int color) {
+   public static int label(GuiGraphicsExtractor g, Font font, String s, int x, int y, int w, int h, int color) {
       return textMid(g, font, s, x, labelY(y, h), w, color);
    }
 
-   public static void glow(GuiGraphics g, int x, int y, int w, int h, int color, int spread, float strength) {
+   public static void glow(GuiGraphicsExtractor g, int x, int y, int w, int h, int color, int spread, float strength) {
       for (int i = spread; i >= 1; i--) {
          float f = strength * (1.0F - (float)i / (spread + 1));
          box(g, x - i, y - i, w + i * 2, h + i * 2, alpha(color, f * 0.5F));
       }
    }
 
-   public static void ring(GuiGraphics g, int cx, int cy, int r, int color) {
+   public static void ring(GuiGraphicsExtractor g, int cx, int cy, int r, int color) {
       if (r > 0) {
          int i = r;
          int j = 0;
@@ -500,11 +500,11 @@ public final class Ui {
       }
    }
 
-   private static void dot(GuiGraphics g, int x, int y, int color) {
+   private static void dot(GuiGraphicsExtractor g, int x, int y, int color) {
       g.fill(x, y, x + 1, y + 1, color);
    }
 
-   public static void flowH(GuiGraphics g, int x, int y, int w, int color, int periodMs, int dash, int gap) {
+   public static void flowH(GuiGraphicsExtractor g, int x, int y, int w, int color, int periodMs, int dash, int gap) {
       if (w > 0 && dash > 0 && gap >= 0) {
          int i = dash + gap;
          int j = (int)(sweep(periodMs) * i);
@@ -519,11 +519,11 @@ public final class Ui {
       }
    }
 
-   public static void flowH(GuiGraphics g, int x, int y, int w, int color, int dash, int gap) {
+   public static void flowH(GuiGraphicsExtractor g, int x, int y, int w, int color, int dash, int gap) {
       flowH(g, x, y, w, color, sweepPeriod((dash + gap) * 12), dash, gap);
    }
 
-   public static void vignette(GuiGraphics g, int x, int y, int w, int h, int depth, int maxAlpha) {
+   public static void vignette(GuiGraphicsExtractor g, int x, int y, int w, int h, int depth, int maxAlpha) {
       for (int i = 0; i < depth; i++) {
          int j = (int)(maxAlpha * (1.0 - (double)i / depth));
          int k = j << 24;

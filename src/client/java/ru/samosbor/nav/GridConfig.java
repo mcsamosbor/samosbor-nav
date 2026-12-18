@@ -3,10 +3,14 @@ package ru.samosbor.nav;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.loader.api.FabricLoader;
@@ -63,10 +67,16 @@ public final class GridConfig {
    public static boolean crtOn = true;
    public static int[] zoneAvoid = defAvoid();
    public static int elevMode = 1;
+   /** Карты сервера: те же id, что в src/types/map.ts на сайте. */
+   public static final List<String> MAP_IDS = List.of("main", "pve");
+   public static String mapId = "main";
    public static final String[] CORNERS = new String[]{"верх слева", "верх справа", "низ справа", "низ слева"};
    private static final String[] CORNER_KEYS = new String[]{"tl", "tr", "br", "bl"};
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
    private static long seenMtime = -1L;
+   private static final String[] GRID_KEYS = new String[]{"x0", "z0", "y0", "layer0", "floorH", "cell", "cellZ", "slack", "stick"};
+   /** Сетки всех карт, как они лежат в файле; сетка текущей карты живёт в полях x0, z0 и т. д. */
+   private static final Map<String, JsonObject> GRIDS = new HashMap<>();
 
    private GridConfig() {
    }
@@ -106,15 +116,11 @@ public final class GridConfig {
       if (jsonobject == null) {
          save();
       } else {
-         x0 = NavIo.real(jsonobject, "x0", -16.25);
-         z0 = NavIo.real(jsonobject, "z0", -16.0);
-         y0 = NavIo.integer(jsonobject, "y0", 33);
-         layer0 = NavIo.integer(jsonobject, "layer0", -5);
-         floorH = Math.max(1, NavIo.integer(jsonobject, "floorH", 8));
-         cell = Math.max(1.0, NavIo.real(jsonobject, "cell", 33.0));
-         cellZ = Math.max(1.0, NavIo.real(jsonobject, "cellZ", cell));
-         slack = Math.max(0, NavIo.integer(jsonobject, "slack", 12));
-         stick = Math.max(0, NavIo.integer(jsonobject, "stick", 0));
+         String s = NavIo.str(jsonobject, "mapId", "main");
+         String s1 = MAP_IDS.contains(s) ? s : "main";
+         boolean flag = seenMtime != -1L && !s1.equals(mapId);
+         mapId = s1;
+         readGrids(jsonobject);
          mapOn = NavIo.flag(jsonobject, "mapOn", true);
          mapCorner = Math.floorMod(NavIo.integer(jsonobject, "mapCorner", 2), 4);
          mapWin = readMapWin(jsonobject);
@@ -133,6 +139,9 @@ public final class GridConfig {
          elevMode = Math.max(0, Math.min(2, NavIo.integer(jsonobject, "elev", 1)));
          readAvoid(jsonobject);
          seenMtime = mtime(path);
+         if (flag) {
+            MapData.switchMap();
+         }
       }
    }
 
@@ -153,15 +162,7 @@ public final class GridConfig {
 
    public static void save() {
       JsonObject jsonobject = new JsonObject();
-      jsonobject.addProperty("x0", x0);
-      jsonobject.addProperty("z0", z0);
-      jsonobject.addProperty("y0", y0);
-      jsonobject.addProperty("layer0", layer0);
-      jsonobject.addProperty("floorH", floorH);
-      jsonobject.addProperty("cell", cell);
-      jsonobject.addProperty("cellZ", cellZ);
-      jsonobject.addProperty("slack", slack);
-      jsonobject.addProperty("stick", stick);
+      writeGrids(jsonobject);
       jsonobject.addProperty("mapOn", mapOn);
       jsonobject.addProperty("mapCorner", mapCorner);
       jsonobject.addProperty("mapWin", mapWin);
@@ -179,6 +180,7 @@ public final class GridConfig {
       jsonobject.addProperty("sfxVol", sfxVol);
       jsonobject.addProperty("crtOn", crtOn);
       jsonobject.addProperty("elev", elevMode);
+      jsonobject.addProperty("mapId", mapId);
       JsonArray jsonarray = new JsonArray();
 
       for (int i : zoneAvoid) {
@@ -192,16 +194,82 @@ public final class GridConfig {
    }
 
    public static void reset() {
-      x0 = -16.25;
-      z0 = -16.0;
-      y0 = 33;
-      layer0 = -5;
-      floorH = 8;
-      cell = 33.0;
-      cellZ = 33.0;
-      slack = 12;
-      stick = 0;
+      readGrid(new JsonObject());
       save();
+   }
+
+   /** Сетка основной карты лежит в корне файла (как в старых версиях мода), остальных — в «grids». */
+   private static void readGrids(JsonObject o) {
+      GRIDS.clear();
+      GRIDS.put("main", pickGrid(o));
+      if (o.has("grids") && o.get("grids").isJsonObject()) {
+         for (Map.Entry<String, JsonElement> entry : o.getAsJsonObject("grids").entrySet()) {
+            if (entry.getValue().isJsonObject()) {
+               GRIDS.put(entry.getKey(), pickGrid(entry.getValue().getAsJsonObject()));
+            }
+         }
+      }
+
+      readGrid(GRIDS.getOrDefault(mapId, new JsonObject()));
+   }
+
+   private static void writeGrids(JsonObject o) {
+      keepGrid();
+      JsonObject grids = new JsonObject();
+
+      for (Map.Entry<String, JsonObject> entry : GRIDS.entrySet()) {
+         if ("main".equals(entry.getKey())) {
+            entry.getValue().entrySet().forEach(e -> o.add(e.getKey(), e.getValue()));
+         } else {
+            grids.add(entry.getKey(), entry.getValue());
+         }
+      }
+
+      o.add("grids", grids);
+   }
+
+   private static JsonObject pickGrid(JsonObject o) {
+      JsonObject grid = new JsonObject();
+
+      for (String key : GRID_KEYS) {
+         if (o.has(key)) {
+            grid.add(key, o.get(key));
+         }
+      }
+
+      return grid;
+   }
+
+   /**
+    * Чего нет в файле, берётся по умолчанию для текущей карты. Начало координат PvE-карты картографы выбрали
+    * на клетку западнее, на клетку севернее и на слой ниже, чем на основной; размеры клеток и этажей те же.
+    */
+   private static void readGrid(JsonObject o) {
+      boolean pve = "pve".equals(mapId);
+      x0 = NavIo.real(o, "x0", pve ? DEF_X0 + DEF_CELL : DEF_X0);
+      z0 = NavIo.real(o, "z0", pve ? DEF_Z0 + DEF_CELL_Z : DEF_Z0);
+      y0 = NavIo.integer(o, "y0", DEF_Y0);
+      layer0 = NavIo.integer(o, "layer0", pve ? DEF_LAYER0 + 1 : DEF_LAYER0);
+      floorH = Math.max(1, NavIo.integer(o, "floorH", DEF_FLOOR_H));
+      cell = Math.max(1.0, NavIo.real(o, "cell", DEF_CELL));
+      cellZ = Math.max(1.0, NavIo.real(o, "cellZ", cell));
+      slack = Math.max(0, NavIo.integer(o, "slack", DEF_SLACK));
+      stick = Math.max(0, NavIo.integer(o, "stick", DEF_STICK));
+   }
+
+   /** Запомнить сетку текущей карты, прежде чем записать файл или сменить карту. */
+   private static void keepGrid() {
+      JsonObject grid = new JsonObject();
+      grid.addProperty("x0", x0);
+      grid.addProperty("z0", z0);
+      grid.addProperty("y0", y0);
+      grid.addProperty("layer0", layer0);
+      grid.addProperty("floorH", floorH);
+      grid.addProperty("cell", cell);
+      grid.addProperty("cellZ", cellZ);
+      grid.addProperty("slack", slack);
+      grid.addProperty("stick", stick);
+      GRIDS.put(mapId, grid);
    }
 
    public static boolean poll() {
@@ -459,6 +527,23 @@ public final class GridConfig {
          save();
          return mapLabel();
       }
+   }
+
+   public static String mapName() {
+      return "pve".equals(mapId) ? "PvE" : "основная";
+   }
+
+   public static String setWorld(String id) {
+      if (!mapId.equals(id)) {
+         NavApp.clearRoute();
+         keepGrid();
+         mapId = id;
+         readGrid(GRIDS.getOrDefault(id, new JsonObject()));
+         save();
+         MapData.switchMap();
+      }
+
+      return "карта: " + mapName();
    }
 
    public static String toggleSfx() {

@@ -35,7 +35,7 @@ public final class AtlasStore {
    }
 
    public static Path file() {
-      return FabricLoader.getInstance().getConfigDir().resolve("samosbor-nav-atlas.json");
+      return FabricLoader.getInstance().getConfigDir().resolve("main".equals(GridConfig.mapId) ? "samosbor-nav-atlas.json" : "samosbor-nav-atlas-" + GridConfig.mapId + ".json");
    }
 
    public static void load() {

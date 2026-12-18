@@ -5,7 +5,7 @@ import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 
@@ -28,17 +28,17 @@ public final class Skin {
       return IDS.computeIfAbsent(name, n -> Identifier.fromNamespaceAndPath("samosbor-nav", "ui/" + n));
    }
 
-   private static void sprite(GuiGraphics g, String name, int x, int y, int w, int h, int color) {
+   private static void sprite(GuiGraphicsExtractor g, String name, int x, int y, int w, int h, int color) {
       if (w > 0 && h > 0) {
          g.blitSprite(RenderPipelines.GUI_TEXTURED, id(name), x, y, w, h, color);
       }
    }
 
-   public static void panel(GuiGraphics g, int x, int y, int w, int h) {
+   public static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       sprite(g, "panel", x, y, w, h, -1);
    }
 
-   public static void chassis(GuiGraphics g, int x, int y, int w, int h) {
+   public static void chassis(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       if (w > 0 && h > 0) {
          g.fill(x, y, x + w, y + h, -14014694);
          g.fill(x, y, x + w, y + 1, -12962520);
@@ -48,7 +48,7 @@ public final class Skin {
       }
    }
 
-   public static void button(GuiGraphics g, int x, int y, int w, int h, boolean on) {
+   public static void button(GuiGraphicsExtractor g, int x, int y, int w, int h, boolean on) {
       if (w > 0 && h > 0) {
          g.fill(x, y, x + w, y + h, -15724790);
          if (w >= 3 && h >= 3) {
@@ -64,7 +64,7 @@ public final class Skin {
       }
    }
 
-   public static void led(GuiGraphics g, int x, int y, int size, int color, boolean on) {
+   public static void led(GuiGraphicsExtractor g, int x, int y, int size, int color, boolean on) {
       int i = Math.max(6, size);
       if (!on) {
          sprite(g, "lamp_off", x, y, i, i, -1);
@@ -85,7 +85,7 @@ public final class Skin {
       }
    }
 
-   public static void inset(GuiGraphics g, int x, int y, int w, int h) {
+   public static void inset(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       if (w > 0 && h > 0) {
          g.fill(x, y, x + w, y + h, -16316144);
          g.fill(x, y, x + w, y + 1, -16514302);
@@ -97,11 +97,11 @@ public final class Skin {
       }
    }
 
-   public static void hazard(GuiGraphics g, int x, int y, int w, int h) {
+   public static void hazard(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       sprite(g, "hazard", x, y, w, h, -1);
    }
 
-   public static void nameplate(GuiGraphics g, Font font, String text, int x, int y) {
+   public static void nameplate(GuiGraphicsExtractor g, Font font, String text, int x, int y) {
       int i = Ui.capsWidth(font, text, 1);
       int j = x - 5;
       int k = y - 3;
@@ -119,18 +119,18 @@ public final class Skin {
       return 20;
    }
 
-   public static void counter(GuiGraphics g, Font font, String text, int x, int y, int w, int h, float hoverK) {
+   public static void counter(GuiGraphicsExtractor g, Font font, String text, int x, int y, int w, int h, float hoverK) {
       counter(g, font, text, x, y, w, h, hoverK, true);
    }
 
-   public static void counter(GuiGraphics g, Font font, String text, int x, int y, int w, int h, float hoverK, boolean enabled) {
+   public static void counter(GuiGraphicsExtractor g, Font font, String text, int x, int y, int w, int h, float hoverK, boolean enabled) {
       if (w > 0 && h > 0) {
          g.fill(x, y, x + w, y + h, -15724790);
          if (w >= 4 && h >= 4) {
             inset(g, x + 1, y + 1, w - 2, h - 2);
             String s = Ui.fit(font, text, w - 6);
             int i = enabled ? Ui.mix(-2057678, -594212, 0.25F * hoverK) : -10857144;
-            g.drawString(font, s, x + (w - font.width(s)) / 2, Ui.labelY(y, h), i, false);
+            g.text(font, s, x + (w - font.width(s)) / 2, Ui.labelY(y, h), i, false);
          }
 
          if (enabled && hoverK > 0.01F) {
@@ -139,7 +139,7 @@ public final class Skin {
       }
    }
 
-   public static void chevrons(GuiGraphics g, int x, int cy, boolean live) {
+   public static void chevrons(GuiGraphicsExtractor g, int x, int cy, boolean live) {
       for (int i = 0; i < 3; i++) {
          float f = 0.0F;
          if (live) {
@@ -157,12 +157,12 @@ public final class Skin {
       }
    }
 
-   public static void bolt(GuiGraphics g, int x, int y) {
+   public static void bolt(GuiGraphicsExtractor g, int x, int y) {
       g.fill(x, y, x + 3, y + 3, -14014689);
       g.fill(x + 1, y + 1, x + 2, y + 2, -7699856);
    }
 
-   public static void scan(GuiGraphics g, int x, int y, int w, int h) {
+   public static void scan(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       if (w > 0 && h > 0) {
          int i = h < 56 ? 5 : 4;
          int j = h < 56 ? 201326592 : 234881024;
@@ -181,7 +181,7 @@ public final class Skin {
       }
    }
 
-   public static void bracket(GuiGraphics g, int x, int y, int w, int h, int len, int color) {
+   public static void bracket(GuiGraphicsExtractor g, int x, int y, int w, int h, int len, int color) {
       g.fill(x, y, x + len, y + 1, color);
       g.fill(x, y, x + 1, y + len, color);
       g.fill(x + w - len, y, x + w, y + 1, color);
@@ -196,7 +196,7 @@ public final class Skin {
       return Ui.sweep(periodMs);
    }
 
-   public static void hudDial(GuiGraphics g, int cx, int cy, Double relDeg, int color) {
+   public static void hudDial(GuiGraphicsExtractor g, int cx, int cy, Double relDeg, int color) {
       int i = 8;
       g.fill(cx - i, cy - i, cx + i + 1, cy + i + 1, -15461876);
       Ui.ring(g, cx, cy, i, -12962520);
@@ -225,7 +225,7 @@ public final class Skin {
       }
    }
 
-   private static void stroke(GuiGraphics g, int x0, int y0, int x1, int y1, int color, int fat) {
+   private static void stroke(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color, int fat) {
       int i = Math.abs(x1 - x0);
       int j = Math.abs(y1 - y0);
       int k = x0 < x1 ? 1 : -1;
@@ -253,7 +253,7 @@ public final class Skin {
       }
    }
 
-   public static void mapPin(GuiGraphics g, int cx, int cy, int color) {
+   public static void mapPin(GuiGraphicsExtractor g, int cx, int cy, int color) {
       int i = -15461876;
       g.fill(cx - 1, cy + 3, cx + 2, cy + 6, i);
       g.fill(cx, cy + 2, cx + 1, cy + 5, color);
@@ -265,7 +265,7 @@ public final class Skin {
       g.fill(cx - 1, cy - 2, cx + 2, cy + 1, i);
    }
 
-   public static void you(GuiGraphics g, int cx, int cy, double yaw, int color, boolean big) {
+   public static void you(GuiGraphicsExtractor g, int cx, int cy, double yaw, int color, boolean big) {
       int i = 1;
       g.fill(cx - i - 1, cy - i - 1, cx + i + 2, cy + i + 2, -15461876);
       g.fill(cx - i, cy - i, cx + i + 1, cy + i + 1, color);

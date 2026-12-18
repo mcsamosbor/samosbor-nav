@@ -5,7 +5,7 @@ import net.fabricmc.api.Environment;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 
 @Environment(EnvType.CLIENT)
@@ -16,11 +16,11 @@ public final class NavHud {
    private NavHud() {
    }
 
-   public static void render(GuiGraphics g, DeltaTracker ticks) {
+   public static void render(GuiGraphicsExtractor g, DeltaTracker ticks) {
       if (visible) {
          Minecraft minecraft = Minecraft.getInstance();
          LocalPlayer localplayer = minecraft.player;
-         if (localplayer != null && !minecraft.options.hideGui && minecraft.screen == null) {
+         if (localplayer != null && !minecraft.gui.hud.isHidden() && minecraft.gui.screen() == null) {
             Font font = minecraft.font;
             int i = minecraft.getWindow().getGuiScaledWidth();
             int j = minecraft.getWindow().getGuiScaledHeight();
@@ -130,12 +130,12 @@ public final class NavHud {
                }
 
                if (s != null) {
-                  g.drawString(font, s, k6, j6 + 1, l4, false);
+                  g.text(font, s, k6, j6 + 1, l4, false);
                   j6 += k;
                }
 
                if (s1 != null) {
-                  g.drawString(font, s1, k6, j6 + 1, -5092814, false);
+                  g.text(font, s1, k6, j6 + 1, -5092814, false);
                }
 
                if (k7 > 0) {
@@ -165,7 +165,7 @@ public final class NavHud {
       return sx.isEmpty() ? null : sx;
    }
 
-   private static void drawAim(GuiGraphics g, int cx, int cy, RouteState.Step act, Double rel, int accent) {
+   private static void drawAim(GuiGraphicsExtractor g, int cx, int cy, RouteState.Step act, Double rel, int accent) {
       boolean flag = act != null && "flight".equals(act.kind);
       if (flag) {
          String s = MapDraw.viaOf(act.sub);

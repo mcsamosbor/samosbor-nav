@@ -72,7 +72,7 @@ final class NavIo {
                return;
             }
 
-            localplayer.displayClientMessage(Component.literal("§bнавигатор §8· §7" + s), false);
+            localplayer.sendSystemMessage(Component.literal("§bнавигатор §8· §7" + s));
          }
       }
    }

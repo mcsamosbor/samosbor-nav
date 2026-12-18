@@ -6,7 +6,7 @@ import java.util.Map;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 @Environment(EnvType.CLIENT)
 public final class BlockMarks {
@@ -109,12 +109,12 @@ public final class BlockMarks {
       }
    }
 
-   public static void paintCell(GuiGraphics g, Font font, MapData.Block b, int[] r, int layer, boolean you, boolean dest, boolean next, boolean hud) {
+   public static void paintCell(GuiGraphicsExtractor g, Font font, MapData.Block b, int[] r, int layer, boolean you, boolean dest, boolean next, boolean hud) {
       paintCell(g, font, b, r, layer, you, dest, next, hud, null);
    }
 
    public static void paintCell(
-      GuiGraphics g, Font font, MapData.Block b, int[] r, int layer, boolean you, boolean dest, boolean next, boolean hud, Integer slotOverride
+      GuiGraphicsExtractor g, Font font, MapData.Block b, int[] r, int layer, boolean you, boolean dest, boolean next, boolean hud, Integer slotOverride
    ) {
       try {
          String s = "";

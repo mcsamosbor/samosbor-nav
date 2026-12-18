@@ -8,7 +8,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.util.ARGB;
@@ -20,7 +20,7 @@ public final class NearbyPlayers {
    private NearbyPlayers() {
    }
 
-   public static void drawMap(GuiGraphics g, Font font, double zoom, double mapX, double mapY, int layer, int mx, int my) {
+   public static void drawMap(GuiGraphicsExtractor g, Font font, double zoom, double mapX, double mapY, int layer, int mx, int my) {
       Minecraft minecraft = Minecraft.getInstance();
       if (minecraft.level != null && minecraft.player != null) {
          String s = null;
@@ -55,7 +55,7 @@ public final class NearbyPlayers {
       }
    }
 
-   public static void drawHud(GuiGraphics g, boolean world, double zoom, double offX, double offY, int layer, LocalPlayer self) {
+   public static void drawHud(GuiGraphicsExtractor g, boolean world, double zoom, double offX, double offY, int layer, LocalPlayer self) {
       Minecraft minecraft = Minecraft.getInstance();
       if (minecraft.level != null && self != null) {
          Map<UUID, Integer> map = barColors(minecraft);
@@ -158,19 +158,19 @@ public final class NearbyPlayers {
       return onFloor ? i : Ui.alpha(i, 0.42F);
    }
 
-   private static void mark(GuiGraphics g, int x, int y, int color, int r, int dFloor) {
+   private static void mark(GuiGraphicsExtractor g, int x, int y, int color, int r, int dFloor) {
       dot(g, x, y, color, r);
       if (dFloor != 0) {
          chevron(g, x, y, color, r, dFloor > 0);
       }
    }
 
-   private static void dot(GuiGraphics g, int x, int y, int color, int r) {
+   private static void dot(GuiGraphicsExtractor g, int x, int y, int color, int r) {
       g.fill(x - r - 1, y - r - 1, x + r + 2, y + r + 2, -938866426);
       g.fill(x - r, y - r, x + r + 1, y + r + 1, color);
    }
 
-   private static void chevron(GuiGraphics g, int x, int y, int color, int r, boolean up) {
+   private static void chevron(GuiGraphicsExtractor g, int x, int y, int color, int r, boolean up) {
       int i = color;
       int j = -938866426;
       if (up) {
@@ -190,12 +190,12 @@ public final class NearbyPlayers {
       }
    }
 
-   private static void tag(GuiGraphics g, Font font, int x, int y, String name, int color) {
+   private static void tag(GuiGraphicsExtractor g, Font font, int x, int y, String name, int color) {
       String s = Ui.fit(font, name, 72);
       int i = font.width(s);
       int j = x + 6;
       int k = y - 8;
       g.fill(j - 2, k - 2, j + i + 2, k + 10, -938208756);
-      g.drawString(font, s, j, k, color, false);
+      g.text(font, s, j, k, color, false);
    }
 }

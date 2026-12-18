@@ -10,7 +10,7 @@ import java.util.Map.Entry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 @Environment(EnvType.CLIENT)
 public final class BlockCard {
@@ -92,7 +92,7 @@ public final class BlockCard {
       return l;
    }
 
-   public static void draw(GuiGraphics g, Font font, MapData.Block b, int slot, BlockCard.Place p, boolean full, int mx, int my, BlockCard.Sink sink) {
+   public static void draw(GuiGraphicsExtractor g, Font font, MapData.Block b, int slot, BlockCard.Place p, boolean full, int mx, int my, BlockCard.Sink sink) {
       int i = p.x;
       int j = p.y;
       int k = p.w;
@@ -116,14 +116,14 @@ public final class BlockCard {
       int l2 = Math.max(12, l1 - 8 - (flag ? k2 + 6 : 0));
       Ui.full(g, font, b.name, i2 + 8, j2 + 2, l2, 9, -1647420);
       if (flag) {
-         g.drawString(font, s, i2 + l1 - k2, j2 + 2, -2057678, false);
+         g.text(font, s, i2 + l1 - k2, j2 + 2, -2057678, false);
       }
 
       String s1 = Style.TYPE_RU.getOrDefault(b.type, b.type);
       String s2 = b.minFloor + ".." + b.maxFloor;
       int i3 = font.width(s2);
-      g.drawString(font, Ui.fit(font, s1, Math.max(20, l1 - i3 - 6)), i2, j2 + 14, -7699600, false);
-      g.drawString(font, s2, i2 + l1 - i3, j2 + 14, -10857144, false);
+      g.text(font, Ui.fit(font, s1, Math.max(20, l1 - i3 - 6)), i2, j2 + 14, -7699600, false);
+      g.text(font, s2, i2 + l1 - i3, j2 + 14, -10857144, false);
       Ui.hLine(g, i2, j2 + 40 - 6, l1, Ui.alpha(-11909832, 0.9F));
       int j3 = j2 + 40;
       if (full) {
@@ -140,11 +140,11 @@ public final class BlockCard {
       }
 
       if (j1 > 0 && j3 + 8 <= j + l - 6) {
-         g.drawString(font, Ui.fit(font, more(j1), l1), i2, j3 + 1, -10857144, false);
+         g.text(font, Ui.fit(font, more(j1), l1), i2, j3 + 1, -10857144, false);
       }
    }
 
-   private static int drawFloor(GuiGraphics g, Font font, MapData.Block b, int slot, int x, int y, int w, BlockCard.Sink sink) {
+   private static int drawFloor(GuiGraphicsExtractor g, Font font, MapData.Block b, int slot, int x, int y, int w, BlockCard.Sink sink) {
       int i = in();
       int j = x + i;
       int k = 18;
@@ -155,12 +155,12 @@ public final class BlockCard {
       int l = j + k + 4;
       int i1 = w - i * 2 - k * 2 - 8;
       Ui.well(g, l, y, i1, 16, true);
-      g.drawString(font, s, l + Math.max(0, (i1 - font.width(s)) / 2), Ui.labelY(y, 16), -2057678, false);
+      g.text(font, s, l + Math.max(0, (i1 - font.width(s)) / 2), Ui.labelY(y, 16), -2057678, false);
       plate(g, font, sink, "card.floor+", "▶", x + w - i - k, y, k, 16, flag1);
       return y + 20;
    }
 
-   private static int drawActions(GuiGraphics g, Font font, MapData.Block b, int slot, int x, int y, int w, BlockCard.Sink sink) {
+   private static int drawActions(GuiGraphicsExtractor g, Font font, MapData.Block b, int slot, int x, int y, int w, BlockCard.Sink sink) {
       int i = in();
       int j = 4;
       int k = (w - i * 2 - j) / 2;
@@ -177,12 +177,12 @@ public final class BlockCard {
       return y + 54;
    }
 
-   private static void plate(GuiGraphics g, Font font, BlockCard.Sink sink, String id, String label, int x, int y, int w, int h, boolean on) {
+   private static void plate(GuiGraphicsExtractor g, Font font, BlockCard.Sink sink, String id, String label, int x, int y, int w, int h, boolean on) {
       boolean flag = sink != null && sink.zone(id, x, y, w, h, 0);
       Ui.plate(g, x, y, w, h, flag, false, on ? -2057678 : -10857144);
       int i = !on ? -10857144 : Ui.plateInk(false, flag, -2057678);
       String s = Ui.fit(font, label, w - 8);
-      g.drawString(font, s, x + (w - font.width(s)) / 2, Ui.labelY(y, h), i, false);
+      g.text(font, s, x + (w - font.width(s)) / 2, Ui.labelY(y, h), i, false);
    }
 
    private static String more(int n) {
@@ -277,10 +277,10 @@ public final class BlockCard {
       }
    }
 
-   private static void chip(GuiGraphics g, Font font, int x, int y, int inner, BlockCard.Row row) {
+   private static void chip(GuiGraphicsExtractor g, Font font, int x, int y, int inner, BlockCard.Row row) {
       boolean flag = row.hot();
       SiteIcons.draw(g, row.icon(), x + 1, y + 2, 9, flag ? -1 : -3355444);
-      g.drawString(font, Ui.fit(font, row.text(), inner - 16), x + 14, y + 2, flag ? -1647420 : -10857144, false);
+      g.text(font, Ui.fit(font, row.text(), inner - 16), x + 14, y + 2, flag ? -1647420 : -10857144, false);
    }
 
    @Environment(EnvType.CLIENT)

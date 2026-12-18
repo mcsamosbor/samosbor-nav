@@ -5,7 +5,7 @@ import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 @Environment(EnvType.CLIENT)
 public final class Help {
@@ -134,7 +134,7 @@ public final class Help {
       return new Help.Step[0];
    }
 
-   public static void drawKeys(GuiGraphics g, Font font, int x, int y, int w, int h) {
+   public static void drawKeys(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h) {
       int i = w / 2;
       String[][] astring = new String[][]{
          {o(), "открыть навигатор", hud(), "плашка вкл / выкл"},
@@ -163,11 +163,11 @@ public final class Help {
       }
 
       if (y + h - 10 >= y) {
-         g.drawString(font, "переназначить: настройки Minecraft → управление", x, y + h - 10, -10857144, false);
+         g.text(font, "переназначить: настройки Minecraft → управление", x, y + h - 10, -10857144, false);
       }
    }
 
-   private static int bind(GuiGraphics g, Font font, int x, int y, int w, String key, String label) {
+   private static int bind(GuiGraphicsExtractor g, Font font, int x, int y, int w, String key, String label) {
       if (key != null && !key.isEmpty()) {
          int i = x;
 
@@ -188,7 +188,7 @@ public final class Help {
          }
 
          for (int k = 0; k < list.size(); k++) {
-            g.drawString(font, list.get(k), i1, j1 + k * 10, -1647420, false);
+            g.text(font, list.get(k), i1, j1 + k * 10, -1647420, false);
          }
 
          return Math.max(16, j1 + list.size() * 10 - y + 2);
@@ -197,10 +197,10 @@ public final class Help {
       }
    }
 
-   private static int key(GuiGraphics g, Font font, int x, int y, String s) {
+   private static int key(GuiGraphicsExtractor g, Font font, int x, int y, String s) {
       int i = Math.max(18, font.width(s) + 8);
       Ui.plate(g, x, y, i, 16, false, false, -2057678);
-      g.drawString(font, s, x + (i - font.width(s)) / 2, Ui.labelY(y, 16), -1647420, false);
+      g.text(font, s, x + (i - font.width(s)) / 2, Ui.labelY(y, 16), -1647420, false);
       return i;
    }
 
@@ -281,7 +281,7 @@ public final class Help {
       return i;
    }
 
-   public static int drawLines(GuiGraphics g, Font font, List<Help.Line> lines, int x, int y, int color, int accent) {
+   public static int drawLines(GuiGraphicsExtractor g, Font font, List<Help.Line> lines, int x, int y, int color, int accent) {
       int i = y;
 
       for (Help.Line help$line : lines) {
@@ -289,10 +289,10 @@ public final class Help {
             i += 4;
          } else {
             if (help$line.bullet()) {
-               g.drawString(font, "•", x, i, accent, false);
+               g.text(font, "•", x, i, accent, false);
             }
 
-            g.drawString(font, help$line.text(), x + help$line.indent(), i, color, false);
+            g.text(font, help$line.text(), x + help$line.indent(), i, color, false);
             i += 10;
          }
       }

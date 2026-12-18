@@ -2,7 +2,7 @@ package ru.samosbor.nav;
 
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 @Environment(EnvType.CLIENT)
 public final class Tube {
@@ -15,11 +15,11 @@ public final class Tube {
    private Tube() {
    }
 
-   public static void live(GuiGraphics g, int x, int y, int w, int h) {
+   public static void live(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       live(g, x, y, w, h, 1.0F);
    }
 
-   public static void live(GuiGraphics g, int x, int y, int w, int h, float gain) {
+   public static void live(GuiGraphicsExtractor g, int x, int y, int w, int h, float gain) {
       if (w > 4 && h > 4) {
          gain = Math.max(0.4F, Math.min(2.2F, gain));
          float f = 0.9F + 0.1F * Ui.pulse(2400);
@@ -47,7 +47,7 @@ public final class Tube {
       }
    }
 
-   public static void specks(GuiGraphics g, int x, int y, int w, int h, int n, int color) {
+   public static void specks(GuiGraphicsExtractor g, int x, int y, int w, int h, int n, int color) {
       if (w > 4 && h > 4 && n > 0) {
          long i = Ui.clock() / 150L;
 
@@ -59,7 +59,7 @@ public final class Tube {
       }
    }
 
-   public static void edgeTicks(GuiGraphics g, int x, int y, int w, int h, int step, int color) {
+   public static void edgeTicks(GuiGraphicsExtractor g, int x, int y, int w, int h, int step, int color) {
       if (w >= 12 && h >= 12 && step >= 6) {
          for (int i = step; i < w - 1; i += step) {
             g.fill(x + i, y, x + i + 1, y + 2, color);
@@ -73,7 +73,7 @@ public final class Tube {
       }
    }
 
-   public static void glitch(GuiGraphics g, int x, int y, int w, int h, float k) {
+   public static void glitch(GuiGraphicsExtractor g, int x, int y, int w, int h, float k) {
       if (w > 4 && h > 4 && !(k <= 0.02F)) {
          k = Math.max(0.0F, Math.min(1.0F, k));
          int i = 4 + (int)(k * 8.0F);
@@ -96,7 +96,7 @@ public final class Tube {
       }
    }
 
-   public static void boot(GuiGraphics g, int x, int y, int w, int h, float t) {
+   public static void boot(GuiGraphicsExtractor g, int x, int y, int w, int h, float t) {
       if (w > 0 && h > 0 && !(t >= 1.0F)) {
          t = Math.max(0.0F, Math.min(1.0F, t));
          if (t < 0.22F) {
@@ -141,7 +141,7 @@ public final class Tube {
       }
    }
 
-   public static void bezel(GuiGraphics g, int x, int y, int w, int h) {
+   public static void bezel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       if (w >= 28 && h >= 28) {
          int i = 10;
          g.fill(x, y, x + w, y + i, -15067116);
@@ -186,7 +186,7 @@ public final class Tube {
       }
    }
 
-   private static void cut(GuiGraphics g, int x, int y, int w, int h, int s, int color) {
+   private static void cut(GuiGraphicsExtractor g, int x, int y, int w, int h, int s, int color) {
       for (int i = 0; i < s; i++) {
          g.fill(x, y + i, x + s - i, y + i + 1, color);
          g.fill(x + w - (s - i), y + i, x + w, y + i + 1, color);
@@ -195,7 +195,7 @@ public final class Tube {
       }
    }
 
-   private static void roll(GuiGraphics g, int x, int y, int w, int h, int band, int color) {
+   private static void roll(GuiGraphicsExtractor g, int x, int y, int w, int h, int band, int color) {
       int i = h + 50;
       int j = (int)(Ui.sweep(Ui.sweepPeriod(i)) * i) - 25;
       int k = y + Math.max(0, j);
@@ -205,7 +205,7 @@ public final class Tube {
       }
    }
 
-   private static void barrel(GuiGraphics g, int x, int y, int w, int h) {
+   private static void barrel(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       int i = Math.min(8, Math.min(w, h) / 10);
       Ui.vignette(g, x, y, w, h, i, 88);
    }
@@ -219,7 +219,7 @@ public final class Tube {
       return (int)(200.0F * Math.max(0.0F, Math.min(1.0F, k))) << 24 | 526085;
    }
 
-   private static void unclip(GuiGraphics g, int x, int y, int w, int h) {
+   private static void unclip(GuiGraphicsExtractor g, int x, int y, int w, int h) {
       int i = x + Math.max(0, w - 2);
       int j = y + Math.max(0, h / 2);
 

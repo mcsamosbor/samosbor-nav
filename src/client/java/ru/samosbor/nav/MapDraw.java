@@ -9,7 +9,7 @@ import java.util.Set;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import org.joml.Matrix3x2fStack;
 
 @Environment(EnvType.CLIENT)
@@ -52,32 +52,32 @@ public final class MapDraw {
       return new Geom.Grid(zoom, offX, offY);
    }
 
-   public static void route(GuiGraphics g, MapDraw.Cells cells) {
+   public static void route(GuiGraphicsExtractor g, MapDraw.Cells cells) {
       route(g, cells, null, NavApp.current, Integer.MIN_VALUE, false);
    }
 
-   public static void route(GuiGraphics g, MapDraw.Cells cells, Pathfinder.Packed pack) {
+   public static void route(GuiGraphicsExtractor g, MapDraw.Cells cells, Pathfinder.Packed pack) {
       route(g, cells, null, pack, Integer.MIN_VALUE, false);
    }
 
-   public static void route(GuiGraphics g, MapDraw.Cells cells, Font font, Pathfinder.Packed pack) {
+   public static void route(GuiGraphicsExtractor g, MapDraw.Cells cells, Font font, Pathfinder.Packed pack) {
       route(g, cells, font, pack, Integer.MIN_VALUE, false);
    }
 
-   public static void route(GuiGraphics g, MapDraw.Cells cells, Font font, Pathfinder.Packed pack, int layer) {
+   public static void route(GuiGraphicsExtractor g, MapDraw.Cells cells, Font font, Pathfinder.Packed pack, int layer) {
       route(g, cells, font, pack, layer, false);
    }
 
-   public static void route(GuiGraphics g, MapDraw.Cells cells, Font font, Pathfinder.Packed pack, int layer, boolean hud) {
+   public static void route(GuiGraphicsExtractor g, MapDraw.Cells cells, Font font, Pathfinder.Packed pack, int layer, boolean hud) {
       route(g, cells, font, pack, layer, hud, true, true);
    }
 
-   public static void route(GuiGraphics g, MapDraw.Cells cells, Font font, Pathfinder.Packed pack, int layer, boolean hud, boolean line, boolean marks) {
+   public static void route(GuiGraphicsExtractor g, MapDraw.Cells cells, Font font, Pathfinder.Packed pack, int layer, boolean hud, boolean line, boolean marks) {
       route(g, cells, font, pack, layer, hud, line, marks, -1, Integer.MIN_VALUE);
    }
 
    public static void route(
-      GuiGraphics g,
+      GuiGraphicsExtractor g,
       MapDraw.Cells cells,
       Font font,
       Pathfinder.Packed pack,
@@ -92,7 +92,7 @@ public final class MapDraw {
    }
 
    public static void route(
-      GuiGraphics g,
+      GuiGraphicsExtractor g,
       MapDraw.Cells cells,
       Font font,
       Pathfinder.Packed pack,
@@ -657,7 +657,7 @@ public final class MapDraw {
       }
    }
 
-   private static void stroke(GuiGraphics g, MapDraw.Visit v, int layer, boolean hud, boolean halo, int inspectId, int inspectSlot, Boolean wantOn) {
+   private static void stroke(GuiGraphicsExtractor g, MapDraw.Visit v, int layer, boolean hud, boolean halo, int inspectId, int inspectSlot, Boolean wantOn) {
       if (v.pts.size() >= 2) {
          for (int i = 0; i + 1 < v.pts.size(); i++) {
             boolean flag = layer == Integer.MIN_VALUE || shown(v.b, v.floorOf(i), layer, inspectId, inspectSlot);
@@ -676,7 +676,7 @@ public final class MapDraw {
       }
    }
 
-   private static void sparks(GuiGraphics g, List<MapDraw.Visit> vs, int layer, boolean hud, int inspectId, int inspectSlot) {
+   private static void sparks(GuiGraphicsExtractor g, List<MapDraw.Visit> vs, int layer, boolean hud, int inspectId, int inspectSlot) {
       List<int[]> list = new ArrayList<>();
       int i = 0;
 
@@ -712,7 +712,7 @@ public final class MapDraw {
       }
    }
 
-   private static void climbMark(GuiGraphics g, List<MapDraw.Visit> vs, int layer, boolean hud, int inspectId, int inspectSlot) {
+   private static void climbMark(GuiGraphicsExtractor g, List<MapDraw.Visit> vs, int layer, boolean hud, int inspectId, int inspectSlot) {
       for (MapDraw.Visit mapdraw$visit : vs) {
          if (mapdraw$visit.cur
             && !mapdraw$visit.done
@@ -744,7 +744,7 @@ public final class MapDraw {
       return null;
    }
 
-   private static void arrows(GuiGraphics g, MapDraw.Visit v, int layer, boolean hud) {
+   private static void arrows(GuiGraphicsExtractor g, MapDraw.Visit v, int layer, boolean hud) {
       if (!hud && !v.done && v.pts.size() >= 2) {
          int i = -1;
          int j = 0;
@@ -783,7 +783,7 @@ public final class MapDraw {
       }
    }
 
-   private static void tags(GuiGraphics g, Font font, List<MapDraw.Visit> vs, MapDraw.Cells cells, int layer, boolean hud) {
+   private static void tags(GuiGraphicsExtractor g, Font font, List<MapDraw.Visit> vs, MapDraw.Cells cells, int layer, boolean hud) {
       if (font != null && !hud && layer != Integer.MIN_VALUE) {
          String s = null;
          List<int[]> list = new ArrayList<>();
@@ -854,7 +854,7 @@ public final class MapDraw {
       }
    }
 
-   private static void tag(GuiGraphics g, Font font, int cx, int cy, String text, boolean strong) {
+   private static void tag(GuiGraphicsExtractor g, Font font, int cx, int cy, String text, boolean strong) {
       int i = font.width(text) + 6;
       int j = cx - i / 2;
       int k = cy - 5;
@@ -864,17 +864,17 @@ public final class MapDraw {
          g.fill(j, k, j + 1, k + 10, -2057678);
       }
 
-      g.drawString(font, text, j + 3, k + 1, strong ? -4205340 : -10859982, false);
+      g.text(font, text, j + 3, k + 1, strong ? -4205340 : -10859982, false);
    }
 
-   private static void node(GuiGraphics g, int[] p, int color, int s) {
+   private static void node(GuiGraphicsExtractor g, int[] p, int color, int s) {
       g.fill(p[0] - s - 1, p[1] - s - 1, p[0] + s + 2, p[1] + s + 2, -402257904);
       g.fill(p[0] - s, p[1] - s, p[0] + s + 1, p[1] + s + 1, color);
       int i = Math.max(1, s - 2);
       g.fill(p[0] - i, p[1] - i, p[0] + i + 1, p[1] + i + 1, -16118768);
    }
 
-   private static void ghosts(GuiGraphics g, List<MapDraw.Visit> vs, MapDraw.Cells cells, int layer) {
+   private static void ghosts(GuiGraphicsExtractor g, List<MapDraw.Visit> vs, MapDraw.Cells cells, int layer) {
       Set<String> set = new HashSet<>();
 
       for (MapDraw.Visit mapdraw$visit : vs) {
@@ -891,7 +891,7 @@ public final class MapDraw {
       }
    }
 
-   private static void dash(GuiGraphics g, int x0, int y0, int x1, int y1, int c) {
+   private static void dash(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int c) {
       if (y0 == y1) {
          for (int i = x0; i < x1; i += 5) {
             g.fill(i, y0, Math.min(i + 3, x1), y0 + 1, c);
@@ -903,7 +903,7 @@ public final class MapDraw {
       }
    }
 
-   private static void hudClimbs(GuiGraphics g, Font font, List<MapDraw.Visit> vs, int layer) {
+   private static void hudClimbs(GuiGraphicsExtractor g, Font font, List<MapDraw.Visit> vs, int layer) {
       if (font != null) {
          for (MapDraw.Visit mapdraw$visit : vs) {
             int i = mapdraw$visit.floorOut - mapdraw$visit.floorIn;
@@ -927,7 +927,7 @@ public final class MapDraw {
                   int l = -k / 2;
                   int i1 = -4;
                   g.fill(l - 1, i1 - 1, l + k + 1, i1 + 9, -938208756);
-                  g.drawString(font, s, l, i1, mapdraw$visit.cur ? -2057678 : -8760296, false);
+                  g.text(font, s, l, i1, mapdraw$visit.cur ? -2057678 : -8760296, false);
                   matrix3x2fstack.popMatrix();
                }
             }
@@ -935,7 +935,7 @@ public final class MapDraw {
       }
    }
 
-   private static void chips(GuiGraphics g, Font font, List<MapDraw.Visit> vs, int layer, boolean hud) {
+   private static void chips(GuiGraphicsExtractor g, Font font, List<MapDraw.Visit> vs, int layer, boolean hud) {
       List<int[]> list = new ArrayList<>();
 
       for (MapDraw.Visit mapdraw$visit : vs) {
@@ -949,7 +949,7 @@ public final class MapDraw {
       }
    }
 
-   private static void chip(GuiGraphics g, Font font, MapDraw.Visit v, boolean hud, List<int[]> placed) {
+   private static void chip(GuiGraphicsExtractor g, Font font, MapDraw.Visit v, boolean hud, List<int[]> placed) {
       int i = v.floorOut - v.floorIn;
       if (i != 0) {
          boolean flag = v.via != null && v.via.contains("лифт");
@@ -970,7 +970,7 @@ public final class MapDraw {
          g.fill(k1, l1, k1 + i1, l1 + j1, i2);
          Ui.box(g, k1, l1, i1, j1, j2);
          if (font != null) {
-            g.drawString(font, s, k1 + k, l1 + 1, j2, false);
+            g.text(font, s, k1 + k, l1 + 1, j2, false);
          }
       }
    }
@@ -1021,7 +1021,7 @@ public final class MapDraw {
       }
    }
 
-   private static void bar(GuiGraphics g, int[] a, int[] b, int color, int t, int dash) {
+   private static void bar(GuiGraphicsExtractor g, int[] a, int[] b, int color, int t, int dash) {
       if (dash <= 0) {
          fillBar(g, a[0], a[1], b[0], b[1], color, t);
       } else {
@@ -1046,30 +1046,30 @@ public final class MapDraw {
       }
    }
 
-   public static void sampleSeg(GuiGraphics g, int x0, int y0, int x1, int y1, boolean done) {
+   public static void sampleSeg(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, boolean done) {
       fillBar(g, x0, y0, x1, y1, -402257904, 5);
       fillBar(g, x0, y0, x1, y1, done ? -12235176 : -2057678, 3);
    }
 
-   public static void sampleDash(GuiGraphics g, int x0, int y0, int x1, int y1) {
+   public static void sampleDash(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1) {
       bar(g, new int[]{x0, y0}, new int[]{x1, y1}, -10859982, 3, 3);
    }
 
-   public static void sampleNode(GuiGraphics g, int x, int y) {
+   public static void sampleNode(GuiGraphicsExtractor g, int x, int y) {
       node(g, new int[]{x, y}, -2057678, 3);
    }
 
-   public static void sampleChip(GuiGraphics g, Font font, int cx, int cy, String text, boolean elev) {
+   public static void sampleChip(GuiGraphicsExtractor g, Font font, int cx, int cy, String text, boolean elev) {
       int i = font.width(text) + 4;
       int j = 10;
       int k = cx - i / 2;
       int l = cy - j / 2;
       g.fill(k - 1, l - 1, k + i + 1, l + j + 1, -939524096);
       g.fill(k, l, k + i, l + j, -16119545);
-      g.drawString(font, text, k + 2, l + 1, elev ? -8724320 : -1522361, false);
+      g.text(font, text, k + 2, l + 1, elev ? -8724320 : -1522361, false);
    }
 
-   private static void fillBar(GuiGraphics g, int x0, int y0, int x1, int y1, int color, int t) {
+   private static void fillBar(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color, int t) {
       int i = t / 2;
       int j = t - i;
       if (y0 == y1) {
@@ -1314,7 +1314,7 @@ public final class MapDraw {
       return new String[]{"", ""};
    }
 
-   static void line(GuiGraphics g, int x0, int y0, int x1, int y1, int color) {
+   static void line(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color) {
       int i = Math.abs(x1 - x0);
       int j = Math.abs(y1 - y0);
       int k = x0 < x1 ? 1 : -1;

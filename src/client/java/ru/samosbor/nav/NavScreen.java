@@ -1,7 +1,7 @@
 package ru.samosbor.nav;
 
+import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
-import com.mojang.blaze3d.platform.Window;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -9,13 +9,12 @@ import java.util.List;
 import java.util.Map.Entry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Util;
 
 @Environment(EnvType.CLIENT)
 public class NavScreen extends Screen {
@@ -166,7 +165,7 @@ public class NavScreen extends Screen {
       }
 
       MapData.ensure(ok -> {
-         if (ok && !this.centered && this.minecraft != null && this.minecraft.screen == this) {
+         if (ok && !this.centered && this.minecraft != null && this.minecraft.gui.screen() == this) {
             this.centered = true;
             this.centerMap();
          }
@@ -286,11 +285,10 @@ public class NavScreen extends Screen {
    }
 
    private EditBox numBox(int x, int y, int w, String value) {
-      EditBox editbox = new EditBox(this.font, x, y - 2, w, 16, Component.empty());
+      EditBox editbox = new NumberBox(this.font, x, y - 2, w, 16);
       editbox.setBordered(false);
       editbox.setMaxLength(12);
       editbox.setTextColor(-1647420);
-      editbox.setFilter(s -> s.chars().allMatch(c -> c >= 48 && c <= 57 || c == 45 || c == 8722 || c == 46 || c == 44));
       editbox.setValue(value);
       return editbox;
    }
@@ -433,7 +431,7 @@ public class NavScreen extends Screen {
    }
 
    @Override
-   public void render(GuiGraphics g, int mx, int my, float delta) {
+   public void extractRenderState(GuiGraphicsExtractor g, int mx, int my, float delta) {
       try {
          this.paint(g, mx, my, delta);
       } catch (Throwable throwable) {
@@ -445,11 +443,11 @@ public class NavScreen extends Screen {
 
          g.fill(0, 0, this.width, this.height, -267974129);
          String s = "что-то сломалось при отрисовке — нажми Esc и открой снова";
-         g.drawString(this.font, s, this.width / 2 - this.font.width(s) / 2, this.height / 2, -5092814, false);
+         g.text(this.font, s, this.width / 2 - this.font.width(s) / 2, this.height / 2, -5092814, false);
       }
    }
 
-   private void paint(GuiGraphics g, int mx, int my, float delta) {
+   private void paint(GuiGraphicsExtractor g, int mx, int my, float delta) {
       this.hots.clear();
       this.hoverId = "";
       this.altHover = -1;
@@ -521,7 +519,7 @@ public class NavScreen extends Screen {
          this.drawPinDlg(g, mx, my);
       }
 
-      super.render(g, mx, my, delta);
+      super.extractRenderState(g, mx, my, delta);
       if (legend && this.tour < 0) {
          this.drawHelp(g, mx, my);
       }
@@ -586,7 +584,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void intro(GuiGraphics g, float t) {
+   private void intro(GuiGraphicsExtractor g, float t) {
       if (t >= 1.0F) {
          introShown = true;
       } else {
@@ -629,7 +627,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void drawMapLayer(GuiGraphics g, int mx, int my) {
+   private void drawMapLayer(GuiGraphicsExtractor g, int mx, int my) {
       int i = this.topH();
       int j = this.height - i - 44;
       Skin.chassis(g, 0, i, this.width, j);
@@ -737,8 +735,8 @@ public class NavScreen extends Screen {
                   boolean flag4 = this.inspectSlot < mapdata$block.maxSlot();
                   boolean flag5 = this.zone(mx, my, "card.floor-", aint1[0] + 1, l3, 11, 11, 0);
                   boolean flag6 = this.zone(mx, my, "card.floor+", aint1[2] - 12, l3, 11, 11, 0);
-                  g.drawString(this.font, "◀", aint1[0] + 2, l3 + 2, flag3 && flag5 ? -2057678 : -10857144, false);
-                  g.drawString(this.font, "▶", aint1[2] - 10, l3 + 2, flag4 && flag6 ? -2057678 : -10857144, false);
+                  g.text(this.font, "◀", aint1[0] + 2, l3 + 2, flag3 && flag5 ? -2057678 : -10857144, false);
+                  g.text(this.font, "▶", aint1[2] - 10, l3 + 2, flag4 && flag6 ? -2057678 : -10857144, false);
                }
             }
 
@@ -795,7 +793,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void drawInspectCard(GuiGraphics g, int mx, int my) {
+   private void drawInspectCard(GuiGraphicsExtractor g, int mx, int my) {
       if (MapData.ready && !this.pinDlg) {
          MapData.Block mapdata$block = this.inspectId >= 0 ? MapData.byId(this.inspectId) : this.hitBlock(mx, my);
          if (mapdata$block != null) {
@@ -817,7 +815,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void ghostFloors(GuiGraphics g) {
+   private void ghostFloors(GuiGraphicsExtractor g) {
       for (int i = -1; i <= 1; i += 2) {
          int j = this.layer + i;
          int k = 40;
@@ -834,7 +832,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void youMarker(GuiGraphics g, WorldGuess.Hit hit) {
+   private void youMarker(GuiGraphicsExtractor g, WorldGuess.Hit hit) {
       double[] adouble = this.playerPoint();
       if (adouble != null && hit != null) {
          int i = (int)Math.round(adouble[0]);
@@ -850,7 +848,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void hatch(GuiGraphics g, int[] r, int color) {
+   private void hatch(GuiGraphicsExtractor g, int[] r, int color) {
       int i = r[3] - r[1];
       if (i >= 4) {
          for (int j = r[1] + 2; j < r[3] - 1; j += 6) {
@@ -859,7 +857,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private static void edge(GuiGraphics g, int[] r, int c, int t) {
+   private static void edge(GuiGraphicsExtractor g, int[] r, int c, int t) {
       if (r[2] - r[0] >= 3 && r[3] - r[1] >= 3) {
          g.fill(r[0], r[1], r[2], r[1] + t, c);
          g.fill(r[0], r[3] - t, r[2], r[3], c);
@@ -868,7 +866,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void drawTopBar(GuiGraphics g, int mx, int my) {
+   private void drawTopBar(GuiGraphicsExtractor g, int mx, int my) {
       int i = this.topH();
       int j = 0;
       Skin.panel(g, 0, j, this.width, i);
@@ -892,14 +890,14 @@ public class NavScreen extends Screen {
       this.topButtons(g, mx, my, j);
    }
 
-   private void connector(GuiGraphics g, int barY) {
+   private void connector(GuiGraphicsExtractor g, int barY) {
       int i = this.fieldRect(true)[0] + this.fieldW() + 4;
       int j = barY + 11 + 8;
       boolean flag = NavApp.fromId >= 0 && !NavApp.destKind.isEmpty();
       Skin.chevrons(g, i + 2, j + 4, flag);
    }
 
-   private void routeField(GuiGraphics g, int mx, int my, boolean from, int barY) {
+   private void routeField(GuiGraphicsExtractor g, int mx, int my, boolean from, int barY) {
       int[] aint = this.fieldRect(from);
       int i = aint[0];
       int j = barY + aint[1];
@@ -919,7 +917,7 @@ public class NavScreen extends Screen {
       if (flag2 && !flag) {
          int k1 = this.boxX(aint);
          int l1 = this.boxW(aint, from);
-         g.drawString(this.font, Ui.fit(this.font, from ? "корпус" : "цель", l1), k1, Ui.midY(j, l, 8), Ui.alpha(-10857144, 0.9F), false);
+         g.text(this.font, Ui.fit(this.font, from ? "корпус" : "цель", l1), k1, Ui.midY(j, l, 8), Ui.alpha(-10857144, 0.9F), false);
       }
 
       int k2 = i + k - 8 - i1;
@@ -929,7 +927,7 @@ public class NavScreen extends Screen {
          int j2 = k2 - 14;
          boolean flag3 = !NavApp.destKind.isEmpty();
          boolean flag4 = this.zone(mx, my, "btn.clear", j2, l2, 12, i2, 0);
-         g.drawString(this.font, "×", j2 + 2, Ui.midY(l2, i2, 8), flag3 ? (flag4 ? -5092814 : -7699600) : -10857144, false);
+         g.text(this.font, "×", j2 + 2, Ui.midY(l2, i2, 8), flag3 ? (flag4 ? -5092814 : -7699600) : -10857144, false);
       }
 
       boolean flag5 = this.floorPickable(from);
@@ -957,7 +955,7 @@ public class NavScreen extends Screen {
       return from ? MapData.byId(NavApp.fromId) != null : "block".equals(NavApp.destKind) && MapData.byId(NavApp.destId) != null;
    }
 
-   private void topButtons(GuiGraphics g, int mx, int my, int barY) {
+   private void topButtons(GuiGraphicsExtractor g, int mx, int my, int barY) {
       boolean flag = this.twoRow();
       int i = 16;
       int j = barY + 11 + (flag ? 30 : (24 - i) / 2);
@@ -982,7 +980,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private int btnPin(GuiGraphics g, int mx, int my, int right, int y, int h, boolean on) {
+   private int btnPin(GuiGraphicsExtractor g, int mx, int my, int right, int y, int h, boolean on) {
       int i = h + 4;
       int j = right - i;
       boolean flag = this.zone(mx, my, "btn.look", j, y, i, h, 0);
@@ -995,25 +993,25 @@ public class NavScreen extends Screen {
       return Math.max(20, this.font.width(label) + 16);
    }
 
-   private int btnAt(GuiGraphics g, int mx, int my, String id, String label, int x, int y, int h, boolean on, int accent) {
+   private int btnAt(GuiGraphicsExtractor g, int mx, int my, String id, String label, int x, int y, int h, boolean on, int accent) {
       int i = this.btnW(label);
       this.btn(g, mx, my, id, label, x, y, i, h, on, accent);
       return i;
    }
 
-   private int btnRight(GuiGraphics g, int mx, int my, String id, String label, int right, int y, int h, boolean on, int accent) {
+   private int btnRight(GuiGraphicsExtractor g, int mx, int my, String id, String label, int right, int y, int h, boolean on, int accent) {
       int i = this.btnW(label);
       int j = right - i;
       this.btn(g, mx, my, id, label, j, y, i, h, on, accent);
       return j - 4;
    }
 
-   private boolean btn(GuiGraphics g, int mx, int my, String id, String label, int x, int y, int w, int h, boolean on, int accent) {
+   private boolean btn(GuiGraphicsExtractor g, int mx, int my, String id, String label, int x, int y, int w, int h, boolean on, int accent) {
       boolean flag = this.zone(mx, my, id, x, y, w, h, 0);
       boolean flag1 = this.pressed(id);
       Ui.plate(g, x, y, w, h, flag ? this.hoverK() : 0.0F, on || flag1, accent);
       String s = Ui.fit(this.font, label, Math.max(1, w - 12));
-      g.drawString(this.font, s, x + (w - this.font.width(s)) / 2, Ui.labelY(y, h) + (flag1 ? 1 : 0), Ui.plateInk(on, flag, accent), false);
+      g.text(this.font, s, x + (w - this.font.width(s)) / 2, Ui.labelY(y, h) + (flag1 ? 1 : 0), Ui.plateInk(on, flag, accent), false);
       return flag;
    }
 
@@ -1025,7 +1023,7 @@ public class NavScreen extends Screen {
       return Ui.ease((float)(System.currentTimeMillis() - this.hoverSince) / 160.0F);
    }
 
-   private void drawLadder(GuiGraphics g, int mx, int my) {
+   private void drawLadder(GuiGraphicsExtractor g, int mx, int my) {
       int[] aint = this.layerRange();
       if (aint != null) {
          int i = this.viewT();
@@ -1053,7 +1051,7 @@ public class NavScreen extends Screen {
          Ui.hLine(g, l + 1, i + 1, i1 - 2, -13488346);
          this.zone(mx, my, "ladder", l, i, i1, j3, 0);
          String s = "эт";
-         g.drawString(this.font, s, l + (i1 - this.font.width(s)) / 2, i + 3, -7699600, false);
+         g.text(this.font, s, l + (i1 - this.font.width(s)) / 2, i + 3, -7699600, false);
          int k3 = l + 3;
          int l3 = i + j1;
          int i4 = i1 - 6;
@@ -1091,7 +1089,7 @@ public class NavScreen extends Screen {
 
                String s1 = String.valueOf(l5);
                int j6 = flag ? -2057678 : (l5 == j4 ? -9790904 : -7699600);
-               g.drawString(this.font, s1, j5 - 1 - this.font.width(s1), Ui.midY(i6, k, 8), j6, false);
+               g.text(this.font, s1, j5 - 1 - this.font.width(s1), Ui.midY(i6, k, 8), j6, false);
             }
          } finally {
             g.disableScissor();
@@ -1107,7 +1105,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void drawTimeline(GuiGraphics g, int mx, int my) {
+   private void drawTimeline(GuiGraphicsExtractor g, int mx, int my) {
       List<Pathfinder.Step> list = this.steps();
       if (list != null) {
          int i = this.timelineX();
@@ -1131,11 +1129,11 @@ public class NavScreen extends Screen {
          int l3 = this.liveStep();
          Ui.caps(g, this.font, "маршрут", i + i1, j + i1, -2057678, 1);
          String s = k3 + 1 + " / " + list.size();
-         g.drawString(this.font, s, i + k - i1 - this.font.width(s), j + i1, -1647420, false);
+         g.text(this.font, s, i + k - i1 - this.font.width(s), j + i1, -1647420, false);
          Pathfinder.Packed pathfinder$packed = NavApp.current;
          if (pathfinder$packed != null) {
             String s1 = pathfinder$packed.links + " переходов · " + pathfinder$packed.flights + " этажей · " + pathfinder$packed.hops + " шагов";
-            g.drawString(this.font, Ui.fit(this.font, s1, k - i1 * 2), i + i1, j + i1 + 11, -10857144, false);
+            g.text(this.font, Ui.fit(this.font, s1, k - i1 * 2), i + i1, j + i1 + 11, -10857144, false);
          }
 
          Ui.hLine(g, i + i1, j + j1 - 2, k - i1 * 2, Ui.alpha(-11909832, 0.9F));
@@ -1202,13 +1200,13 @@ public class NavScreen extends Screen {
          this.btn(g, mx, my, "route.auto", s2, j5 + 8 + i5 * 2, k2, i4 - 8 - i5 * 2, 16, stepAuto, -9790904);
          if (i2 > 0) {
             String s3 = "другие пути";
-            g.drawString(this.font, Ui.fit(this.font, s3, i4), j5, k2 + 20, -10857144, false);
+            g.text(this.font, Ui.fit(this.font, s3, i4), j5, k2 + 20, -10857144, false);
             this.drawAlts(g, mx, my, j5, k2 + 30, i4);
          }
       }
    }
 
-   private void node(GuiGraphics g, int cx, int cy, boolean now, boolean me, boolean past) {
+   private void node(GuiGraphicsExtractor g, int cx, int cy, boolean now, boolean me, boolean past) {
       int i = !now && !me ? 3 : 5;
       int j = now ? -2057678 : (me ? -9790904 : (past ? -11116952 : -8760296));
       int k = cx - i / 2;
@@ -1219,7 +1217,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void drawAlts(GuiGraphics g, int mx, int my, int x, int y, int w) {
+   private void drawAlts(GuiGraphicsExtractor g, int mx, int my, int x, int y, int w) {
       int i = NavApp.alts.size();
       this.altHover = -1;
       int j = Math.min(i, 4);
@@ -1237,11 +1235,11 @@ public class NavScreen extends Screen {
          Pathfinder.Packed pathfinder$packed = NavApp.alts.get(l);
          String s = pathfinder$packed.flights + " эт.";
          String s1 = Ui.fit(this.font, s, k - 10);
-         g.drawString(this.font, s1, i1 + (k - 2 - this.font.width(s1)) / 2, Ui.midY(y, 16, 8), Ui.plateInk(flag, flag1, -2057678), false);
+         g.text(this.font, s1, i1 + (k - 2 - this.font.width(s1)) / 2, Ui.midY(y, 16, 8), Ui.plateInk(flag, flag1, -2057678), false);
       }
    }
 
-   private void drawBottomBar(GuiGraphics g, int mx, int my) {
+   private void drawBottomBar(GuiGraphicsExtractor g, int mx, int my) {
       int i = 44;
       int j = this.height - i;
       Skin.panel(g, 0, j, this.width, i);
@@ -1325,7 +1323,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void drawPalette(GuiGraphics g, int mx, int my) {
+   private void drawPalette(GuiGraphicsExtractor g, int mx, int my) {
       int[] aint = this.paletteRect();
       int i = aint[0];
       int j = aint[1];
@@ -1347,21 +1345,21 @@ public class NavScreen extends Screen {
             boolean flag2 = this.zone(mx, my, "pick.here", i + i1, j1, k1, 16, 0);
             Ui.plate(g, i + i1, j1, k1, 16, flag2, false, -9790904);
             String s = Words.takeHere();
-            g.drawString(this.font, s, i + i1 + Math.max(6, (k1 - this.font.width(s)) / 2), j1 + 4, flag2 ? -9790904 : -7699600, false);
+            g.text(this.font, s, i + i1 + Math.max(6, (k1 - this.font.width(s)) / 2), j1 + 4, flag2 ? -9790904 : -7699600, false);
             j1 += 22;
          }
 
          String s1 = MapData.norm(this.activeBox() == null ? "" : this.activeBox().getValue());
          if (flag1 && (!this.typedSince || s1.isEmpty())) {
             j1 = this.drawPlaceTiles(g, mx, my, i, j1, k);
-            g.drawString(this.font, "корпус", i + i1, j1, -10857144, false);
+            g.text(this.font, "корпус", i + i1, j1, -10857144, false);
          } else {
             this.drawRows(g, mx, my, i, j1, k, l - (j1 - j) - i1, 15);
          }
       }
    }
 
-   private int drawPlaceTiles(GuiGraphics g, int mx, int my, int x, int y, int w) {
+   private int drawPlaceTiles(GuiGraphicsExtractor g, int mx, int my, int x, int y, int w) {
       int i = Ui.inner();
       String[] astring = new String[]{null};
       y = this.drawPinSection(g, mx, my, x, y, w, astring);
@@ -1390,7 +1388,7 @@ public class NavScreen extends Screen {
             SiteIcons.draw(g, s1, k1 + (k - 16) / 2, l1 + (k - 16) / 2, 16, i2);
          } else {
             String s2 = Style.PLACE_ICON.getOrDefault(s, "?");
-            g.drawString(this.font, s2, k1 + (k - this.font.width(s2)) / 2, l1 + k / 2 - 4, i2, false);
+            g.text(this.font, s2, k1 + (k - this.font.width(s2)) / 2, l1 + k / 2 - 4, i2, false);
          }
 
          if (flag) {
@@ -1402,14 +1400,14 @@ public class NavScreen extends Screen {
       y += j2 * (k + l) + 6;
       int k2 = w - i * 2;
       if (astring[0] != null) {
-         g.drawString(this.font, Ui.fit(this.font, astring[0], k2), x + i, y, -1647420, false);
+         g.text(this.font, Ui.fit(this.font, astring[0], k2), x + i, y, -1647420, false);
          y += 12;
       }
 
       return y;
    }
 
-   private int drawPinSection(GuiGraphics g, int mx, int my, int x, int y, int w, String[] hover) {
+   private int drawPinSection(GuiGraphicsExtractor g, int mx, int my, int x, int y, int w, String[] hover) {
       int i = Ui.inner();
       int j = w - i * 2;
       Ui.caps(g, this.font, "свои метки", x + i, y, -7699600, 1);
@@ -1418,12 +1416,12 @@ public class NavScreen extends Screen {
       boolean flag1 = this.zone(mx, my, "pin.add", x + i, y, j, 16, 0);
       Ui.plate(g, x + i, y, j, 16, flag1, false, -9790904);
       String s = flag ? "уже 16 меток" : "+ новая метка";
-      g.drawString(this.font, s, x + i + Math.max(6, (j - this.font.width(s)) / 2), y + 4, flag1 ? -9790904 : -1647420, false);
+      g.text(this.font, s, x + i + Math.max(6, (j - this.font.width(s)) / 2), y + 4, flag1 ? -9790904 : -1647420, false);
       y += 20;
       List<PinStore.Pin> list = PinStore.all();
       if (list.isEmpty()) {
          for (String s3 : Help.wrap(this.font, "меток пока нет. Нажми «+ новая метка» или кнопку «метка» на карточке корпуса.", j)) {
-            g.drawString(this.font, s3, x + i, y, -7699600, false);
+            g.text(this.font, s3, x + i, y, -7699600, false);
             y += 10;
          }
 
@@ -1455,21 +1453,21 @@ public class NavScreen extends Screen {
             Ui.full(g, this.font, s1, x + i + 2, i1 + 4, k1, 9, !flag3 && !flag2 ? -1647420 : -1);
             if (!flag4) {
                int l1 = this.font.width(s2);
-               g.drawString(this.font, s2, j1 - l1, i1 + 4, -7699600, false);
+               g.text(this.font, s2, j1 - l1, i1 + 4, -7699600, false);
             }
 
             if (flag3) {
-               g.drawString(this.font, "имя", x + w - i - 36, i1 + 4, -2057678, false);
+               g.text(this.font, "имя", x + w - i - 36, i1 + 4, -2057678, false);
             }
 
-            g.drawString(this.font, "×", x + w - i - 10, i1 + 4, flag3 ? -5092814 : -10857144, false);
+            g.text(this.font, "×", x + w - i - 10, i1 + 4, flag3 ? -5092814 : -10857144, false);
          }
 
          return y + list.size() * k + 8;
       }
    }
 
-   private void drawRows(GuiGraphics g, int mx, int my, int x, int y, int w, int h, int rowH) {
+   private void drawRows(GuiGraphicsExtractor g, int mx, int my, int x, int y, int w, int h, int rowH) {
       int i = Ui.inner();
       int j = Math.max(1, (h - 4) / rowH);
       this.listVis = j;
@@ -1497,12 +1495,12 @@ public class NavScreen extends Screen {
          if (MapData.byName(navscreen$row.label) != null) {
             Ui.full(g, this.font, navscreen$row.label, x + i + 10, l1, Math.max(24, k1), 9, i2);
          } else {
-            g.drawString(this.font, Ui.fit(this.font, navscreen$row.label, Math.max(24, k1)), x + i + 10, l1, i2, false);
+            g.text(this.font, Ui.fit(this.font, navscreen$row.label, Math.max(24, k1)), x + i + 10, l1, i2, false);
          }
 
          if (flag1) {
             int j2 = this.font.width(navscreen$row.sub);
-            g.drawString(this.font, navscreen$row.sub, x + w - i - j2 - 2, j1 + (rowH - 8) / 2, -10857144, false);
+            g.text(this.font, navscreen$row.sub, x + w - i - j2 - 2, j1 + (rowH - 8) / 2, -10857144, false);
          }
       }
 
@@ -1524,7 +1522,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void drawSettings(GuiGraphics g, int mx, int my) {
+   private void drawSettings(GuiGraphicsExtractor g, int mx, int my) {
       g.fill(0, 0, this.width, this.height, -1341847799);
       int[] aint = this.modalRect();
       int i = aint[0];
@@ -1551,13 +1549,13 @@ public class NavScreen extends Screen {
          int l2 = Style.TYPE_COL.getOrDefault(Style.AVOID[l1], -2057678);
          int i3 = k2 == 2 ? -5092814 : l2;
          Ui.plate(g, i2, j2, k1, 18, flag, k2 != 0, i3);
-         g.drawString(this.font, Style.avoidLabel(l1, k2), i2 + 8, j2 + 5, Ui.plateInk(k2 != 0, flag, i3), false);
+         g.text(this.font, Style.avoidLabel(l1, k2), i2 + 8, j2 + 5, Ui.plateInk(k2 != 0, flag, i3), false);
       }
 
       j1 += 44;
       boolean flag2 = this.zone(mx, my, "elev", i + i1, j1, k - i1 * 2, 18, 0);
       Ui.plate(g, i + i1, j1, k - i1 * 2, 18, flag2, NavApp.elevMode != 0, -2057678);
-      g.drawString(this.font, NavApp.elevLabel(), i + i1 + 8, j1 + 5, NavApp.elevMode == 0 ? -7699600 : -2057678, false);
+      g.text(this.font, NavApp.elevLabel(), i + i1 + 8, j1 + 5, NavApp.elevMode == 0 ? -7699600 : -2057678, false);
       j1 += 26;
       Ui.caps(g, this.font, "звук", i + i1, j1, -7699600, 1);
       j1 += 12;
@@ -1587,7 +1585,7 @@ public class NavScreen extends Screen {
       this.btn(g, mx, my, "set.fishsite", "сайт", j4, aint2[1], 52, 16, false, -2057678);
       this.btn(g, mx, my, "set.fishtest", "проверка", j4 + 56, aint2[1], 64, 16, FishAlice.hasKey(), -9790904);
       String s = FishAlice.hasKey() ? "ключ есть · " + Voice.get().label() : "ключа нет — голос молчит. Нажми «сайт», создай ключ и вставь его сюда";
-      g.drawString(this.font, Ui.fit(this.font, s, k - i1 * 2), i + i1, aint2[1] + 18, -7699600, false);
+      g.text(this.font, Ui.fit(this.font, s, k - i1 * 2), i + i1, aint2[1] + 18, -7699600, false);
       j1 = aint2[1] + 32;
       Ui.caps(g, this.font, "плашка и мини-карта", i + i1, j1, -7699600, 1);
       j1 += 12;
@@ -1602,7 +1600,7 @@ public class NavScreen extends Screen {
       int[] aint1 = this.gridOrigin();
       int k3 = aint1[1];
       Ui.caps(g, this.font, "привязка карты", i + i1, k3 - 26, -7699600, 1);
-      g.drawString(this.font, "сдвиг по X и Z, размер клетки в блоках", i + i1, k3 - 14, -7699600, false);
+      g.text(this.font, "сдвиг по X и Z, размер клетки в блоках", i + i1, k3 - 14, -7699600, false);
 
       for (int l3 = 0; l3 < 4; l3++) {
          boolean flag1 = l3 == 0
@@ -1619,7 +1617,7 @@ public class NavScreen extends Screen {
       this.btn(g, mx, my, "set.anchors", "сбросить привязку", i + i1 + 6 + (k - i1 * 2 - 6) / 2, k3 + 20, (k - i1 * 2 - 6) / 2, 18, false, -5092814);
    }
 
-   private void drawBans(GuiGraphics g, int mx, int my) {
+   private void drawBans(GuiGraphicsExtractor g, int mx, int my) {
       int i = 16;
       List<Detour.Item> list = Detour.items();
       int j = Math.max(1, Math.min(12, list.size()));
@@ -1652,22 +1650,22 @@ public class NavScreen extends Screen {
          Ui.plate(g, j1 + i + k2 + 1, i2 + 1, j2 - k2 - 2, 14, flag1, true, -5092814);
       }
 
-      g.drawString(
+      g.text(
          this.font, "маршрут", j1 + i + (k2 - this.font.width("маршрут")) / 2, Ui.midY(i2, 16, 8), this.banKeep && !flag ? -10857144 : -1647420, false
       );
       String s2 = Words.keep();
-      g.drawString(this.font, s2, j1 + i + k2 + (j2 - k2 - this.font.width(s2)) / 2, Ui.midY(i2, 16, 8), !this.banKeep && !flag1 ? -10857144 : -1647420, false);
+      g.text(this.font, s2, j1 + i + k2 + (j2 - k2 - this.font.width(s2)) / 2, Ui.midY(i2, 16, 8), !this.banKeep && !flag1 ? -10857144 : -1647420, false);
       int l2 = this.banKeep ? -5092814 : -10857144;
       int i3 = i2 + 20;
 
       for (String s3 : list1) {
-         g.drawString(this.font, s3, j1 + i, i3, l2, false);
+         g.text(this.font, s3, j1 + i, i3, l2, false);
          i3 += 10;
       }
 
       int l3 = i3 + 8;
       if (list.isEmpty()) {
-         g.drawString(this.font, "список пуст: ничего не обходим", j1 + i, l3 + 2, -10857144, false);
+         g.text(this.font, "список пуст: ничего не обходим", j1 + i, l3 + 2, -10857144, false);
       } else {
          for (int i4 = 0; i4 < j; i4++) {
             Detour.Item detour$item = list.get(i4);
@@ -1675,9 +1673,9 @@ public class NavScreen extends Screen {
             boolean flag2 = this.zone(mx, my, "ban.drop", j1 + i, j3, k - i * 2, 12, i4);
             String s4 = detour$item.keep() ? "●" : "·";
             int k3 = flag2 ? -1647420 : (detour$item.keep() ? -5092814 : -7699600);
-            g.drawString(this.font, s4, j1 + i, j3, k3, false);
+            g.text(this.font, s4, j1 + i, j3, k3, false);
             Ui.full(g, this.font, detour$item.label(), j1 + i + 8, j3, k - i * 2 - 18, 9, k3);
-            g.drawString(this.font, "×", j1 + k - i - 8, j3, flag2 ? -5092814 : -10857144, false);
+            g.text(this.font, "×", j1 + k - i - 8, j3, flag2 ? -5092814 : -10857144, false);
          }
       }
 
@@ -1699,7 +1697,7 @@ public class NavScreen extends Screen {
       return this.bookCache;
    }
 
-   private void drawHelp(GuiGraphics g, int mx, int my) {
+   private void drawHelp(GuiGraphicsExtractor g, int mx, int my) {
       Help.Page[] ahelp$page = this.book();
       this.helpPage = Math.max(0, Math.min(ahelp$page.length - 1, this.helpPage));
       Help.Page help$page = ahelp$page[this.helpPage];
@@ -1731,7 +1729,7 @@ public class NavScreen extends Screen {
          boolean flag1 = this.zone(mx, my, "help.topic", l1, k3, k1, 15, j3);
          Ui.plate(g, l1, k3, k1, 15, flag1, flag, -2057678);
          String s1 = Ui.fit(this.font, ahelp$page[j3].title(), k1 - 8);
-         g.drawString(this.font, s1, l1 + 4, Ui.labelY(k3, 15), Ui.plateInk(flag, flag1, -2057678), false);
+         g.text(this.font, s1, l1 + 4, Ui.labelY(k3, 15), Ui.plateInk(flag, flag1, -2057678), false);
       }
 
       Ui.well(g, i2, k2, j2, i3, false);
@@ -1795,7 +1793,7 @@ public class NavScreen extends Screen {
                      HelpArt.draw(g, this.font, s2, k8 + 5, j9 + 4, j6 - 10, l9 - 8);
                   }
 
-                  g.drawString(this.font, ahelp$entry[k9].head(), i10, j10 + 1, -2057678, false);
+                  g.text(this.font, ahelp$entry[k9].head(), i10, j10 + 1, -2057678, false);
                   Help.drawLines(g, this.font, list.get(k9), i10, j10 + 13, -7699600, -2057678);
                }
 
@@ -1816,17 +1814,17 @@ public class NavScreen extends Screen {
       int k6 = l + i;
       int i7 = this.font.width("ошибка на карте → дискорд картографов");
       boolean flag3 = this.zone(mx, my, "help.discord", k6, i6 - 2, i7 + 2, 12, 0);
-      g.drawString(this.font, "ошибка на карте → дискорд картографов", k6, i6, flag3 ? -2057678 : -7699600, false);
-      g.drawString(this.font, s, k6 + i7 + 8, i6, -10857144, false);
+      g.text(this.font, "ошибка на карте → дискорд картографов", k6, i6, flag3 ? -2057678 : -7699600, false);
+      g.text(this.font, s, k6 + i7 + 8, i6, -10857144, false);
       int k7 = i6 + 11;
       int l7 = this.font.width("ошибка мода → дискорд nemoza. (клик: скопировать ник)");
       boolean flag4 = this.zone(mx, my, "help.author", k6, k7 - 2, l7 + 2, 12, 0);
-      g.drawString(this.font, "ошибка мода → дискорд nemoza. (клик: скопировать ник)", k6, k7, flag4 ? -2057678 : -7699600, false);
+      g.text(this.font, "ошибка мода → дискорд nemoza. (клик: скопировать ник)", k6, k7, flag4 ? -2057678 : -7699600, false);
       this.btn(g, mx, my, "help.prev", "◀", l + j - i - 40 - 4 - 40, i1 + k - i - 16, 40, 16, false, -2057678);
       this.btn(g, mx, my, "help.next", "▶", l + j - i - 40, i1 + k - i - 16, 40, 16, false, -2057678);
    }
 
-   private void drawTour(GuiGraphics g, int mx, int my) {
+   private void drawTour(GuiGraphicsExtractor g, int mx, int my) {
       Help.Step[] ahelp$step = Help.walk();
       int i = ahelp$step.length;
       if (i == 0) {
@@ -1858,11 +1856,11 @@ public class NavScreen extends Screen {
          this.zone(mx, my, "tour", l1, i2, l, k1, 0);
          Ui.caps(g, this.font, j + 1 + " · " + help$step.title(), l1 + k, i2 + k, -2057678, 1);
          String s = j + 1 + " / " + i;
-         g.drawString(this.font, s, l1 + l - k - this.font.width(s), i2 + k, -10857144, false);
+         g.text(this.font, s, l1 + l - k - this.font.width(s), i2 + k, -10857144, false);
          int j2 = i2 + k + 16;
 
          for (String s1 : list1) {
-            g.drawString(this.font, s1, l1 + k, j2, -1647420, false);
+            g.text(this.font, s1, l1 + k, j2, -1647420, false);
             j2 += 10;
          }
 
@@ -1873,7 +1871,7 @@ public class NavScreen extends Screen {
          int k2 = l2 + 3;
 
          for (String s2 : list2) {
-            g.drawString(this.font, s2, l1 + k + 6, k2, -2057678, false);
+            g.text(this.font, s2, l1 + k + 6, k2, -2057678, false);
             k2 += 10;
          }
 
@@ -1891,7 +1889,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void dimAround(GuiGraphics g, List<int[]> holes) {
+   private void dimAround(GuiGraphicsExtractor g, List<int[]> holes) {
       List<int[]> list = new ArrayList<>();
       list.add(new int[]{0, 0, this.width, this.height});
       List<int[]> list1 = new ArrayList<>();
@@ -2135,7 +2133,7 @@ public class NavScreen extends Screen {
       }
    }
 
-   private void drawPinsOnMap(GuiGraphics g, int mx, int my) {
+   private void drawPinsOnMap(GuiGraphicsExtractor g, int mx, int my) {
       List<PinStore.Pin> list = PinStore.all();
       List<int[]> list1 = new ArrayList<>();
       int i = 0;
@@ -2175,7 +2173,7 @@ public class NavScreen extends Screen {
             g.fill(l2 - 1, i3 - 1, l2 + l + 1, i3 + i1 + 1, -939524096);
             g.fill(l2, i3, l2 + l, i3 + i1, !flag && !flag1 ? -938208756 : -535555572);
             Ui.box(g, l2, i3, l, i1, l1);
-            g.drawString(this.font, s1, l2 + 2, i3 + 1, l1, false);
+            g.text(this.font, s1, l2 + 2, i3 + 1, l1, false);
             if (flag1) {
                s = PinStore.title(pinstore$pin);
                i = l2;
@@ -2198,11 +2196,11 @@ public class NavScreen extends Screen {
 
          g.fill(j2 - 1, k2 - 1, j2 + i2 + 1, k2 + 11, -536870912);
          g.fill(j2, k2, j2 + i2, k2 + 10, -535555572);
-         g.drawString(this.font, s, j2 + 3, k2 + 1, -1647420, false);
+         g.text(this.font, s, j2 + 3, k2 + 1, -1647420, false);
       }
    }
 
-   private void drawLookMarks(GuiGraphics g, int mx, int my) {
+   private void drawLookMarks(GuiGraphicsExtractor g, int mx, int my) {
       this.lookHits.clear();
       if (this.lookType != null && MapData.ready) {
          int i = 0;
@@ -2232,7 +2230,7 @@ public class NavScreen extends Screen {
                      SiteIcons.draw(g, s1, j1 + 1, k1 + 1, i1, i2, true);
                   } else {
                      String s2 = MapData.placeIcon(mapdata$place.type);
-                     g.drawString(this.font, s2, j1 + 1, k1 + 2, i2, false);
+                     g.text(this.font, s2, j1 + 1, k1 + 2, i2, false);
                   }
 
                   if (flag1) {
@@ -2259,12 +2257,12 @@ public class NavScreen extends Screen {
             int l2 = j - 1;
             g.fill(k2 - 1, l2 - 1, k2 + j2 + 1, l2 + 11, -536870912);
             g.fill(k2, l2, k2 + j2, l2 + 10, -535555572);
-            g.drawString(this.font, s, k2 + 3, l2 + 1, -1647420, false);
+            g.text(this.font, s, k2 + 3, l2 + 1, -1647420, false);
          }
       }
    }
 
-   private void drawLookPanel(GuiGraphics g, int mx, int my) {
+   private void drawLookPanel(GuiGraphicsExtractor g, int mx, int my) {
       List<String> list = this.lookKeys();
       int i = Ui.inner();
       int j = 16;
@@ -2282,7 +2280,7 @@ public class NavScreen extends Screen {
       this.zone(mx, my, "look.panel", j1, k1, l, i1, 0);
       int l1 = k1 + i;
       if (list.isEmpty()) {
-         g.drawString(this.font, Ui.fit(this.font, "мест на карте пока нет", l - i * 2), j1 + i, l1 + 2, -10857144, false);
+         g.text(this.font, Ui.fit(this.font, "мест на карте пока нет", l - i * 2), j1 + i, l1 + 2, -10857144, false);
       } else {
          for (int i2 = 0; i2 < k; i2++) {
             int j2 = i2 + this.lookScroll;
@@ -2303,13 +2301,13 @@ public class NavScreen extends Screen {
             if (s1 != null) {
                SiteIcons.draw(g, s1, j1 + i + 1, k2 + 3, 10, l2);
             } else {
-               g.drawString(this.font, MapData.placeIcon(s), j1 + i + 1, k2 + 4, l2, false);
+               g.text(this.font, MapData.placeIcon(s), j1 + i + 1, k2 + 4, l2, false);
             }
 
             int i3 = this.lookCount(s);
             String s2 = MapData.placeLabel(s);
             Ui.full(g, this.font, s2, j1 + i + 16, k2 + 4, l - i * 2 - 40, 9, l2);
-            g.drawString(this.font, String.valueOf(i3), j1 + l - i - 4 - this.font.width(String.valueOf(i3)), k2 + 4, -7699600, false);
+            g.text(this.font, String.valueOf(i3), j1 + l - i - 4 - this.font.width(String.valueOf(i3)), k2 + 4, -7699600, false);
          }
       }
 
@@ -2395,7 +2393,7 @@ public class NavScreen extends Screen {
       return new int[]{(this.width - i) / 2, (this.height - j) / 2, i, j};
    }
 
-   private void drawPinDlg(GuiGraphics g, int mx, int my) {
+   private void drawPinDlg(GuiGraphicsExtractor g, int mx, int my) {
       int[] aint = this.pinRect();
       int i = aint[0];
       int j = aint[1];
@@ -2416,14 +2414,14 @@ public class NavScreen extends Screen {
       boolean flag3 = this.zone(mx, my, "pin.floor+", i + k - i1 - 16, j1, 16, 16, 0);
       Ui.plate(g, i + i1, j1, 16, 16, flag2, flag, -2057678);
       Ui.plate(g, i + k - i1 - 16, j1, 16, 16, flag3, flag1, -2057678);
-      g.drawString(this.font, "◀", i + i1 + 4, j1 + 4, flag ? (flag2 ? -1 : -1647420) : -7699600, false);
-      g.drawString(this.font, "▶", i + k - i1 - 12, j1 + 4, flag1 ? (flag3 ? -1 : -1647420) : -7699600, false);
+      g.text(this.font, "◀", i + i1 + 4, j1 + 4, flag ? (flag2 ? -1 : -1647420) : -7699600, false);
+      g.text(this.font, "▶", i + k - i1 - 12, j1 + 4, flag1 ? (flag3 ? -1 : -1647420) : -7699600, false);
       Ui.full(g, this.font, s, i + i1 + 20, j1 + 4, k - i1 * 2 - 40, 9, -1647420);
       int k1 = j + i1 + 38;
       Ui.well(g, i + i1, k1, k - i1 * 2, 16, this.pinName != null && this.pinName.isFocused());
       this.zone(mx, my, "pin.field", i + i1, k1, k - i1 * 2, 16, 0);
       String s1 = this.pinEditId == null ? "напиши имя метки или корпус из списка. Enter — поставить." : "новое имя метки. Пусто — останутся корпус и этаж.";
-      g.drawString(this.font, Ui.fit(this.font, s1, k - i1 * 2), i + i1, k1 + 20, -7699600, false);
+      g.text(this.font, Ui.fit(this.font, s1, k - i1 * 2), i + i1, k1 + 20, -7699600, false);
       this.rebuildPinRows();
       int l1 = k1 + 32;
       int i2 = Math.max(16, j + l - i1 - 20 - l1);
@@ -2824,7 +2822,7 @@ public class NavScreen extends Screen {
 
                return true;
             case "pin":
-               if (ev.button() == 1) {
+               if (ev.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                   if (PinStore.remove(k)) {
                      NavApp.status = "метка снята";
                      Sfx.deny();
@@ -2854,7 +2852,7 @@ public class NavScreen extends Screen {
                this.openPin();
                return true;
             case "map.pin":
-               if (ev.button() == 1) {
+               if (ev.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                   this.openPinEdit(PinStore.get(k));
                } else {
                   this.pickPin(k);
@@ -2895,7 +2893,7 @@ public class NavScreen extends Screen {
                Sfx.toggle(stepAuto);
                return true;
             case "step":
-               if (ev.button() == 1) {
+               if (ev.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                   List<Pathfinder.Step> list2 = this.steps();
                   Pathfinder.Step pathfinder$step = list2 != null && k >= 0 && k < list2.size() ? list2.get(k) : null;
                   NavApp.status = Detour.skipPacked(pathfinder$step, this.shiftHeld());
@@ -3044,7 +3042,7 @@ public class NavScreen extends Screen {
                      return true;
                   } else if (mapdata$block1 != null) {
                      int l = Math.min(mapdata$block1.maxSlot(), Math.max(mapdata$block1.minSlot(), this.layer - mapdata$block1.layer));
-                     if (ev.button() == 0 && this.pickingTo()) {
+                     if (ev.button() == InputConstants.MOUSE_BUTTON_LEFT && this.pickingTo()) {
                         PinStore.Pin pinstore$pin = this.pinAt(mapdata$block1, l);
                         if (pinstore$pin != null) {
                            this.pickPin(pinstore$pin);
@@ -3057,16 +3055,16 @@ public class NavScreen extends Screen {
                      this.pickFlashUntil = System.currentTimeMillis() + 800L;
                      this.tourPass("card.open");
                      if (this.shiftHeld()) {
-                        NavApp.status = ev.button() == 1 ? Detour.banFloor(mapdata$block1.id, l) : Detour.banBlock(mapdata$block1.id);
+                        NavApp.status = ev.button() == InputConstants.MOUSE_BUTTON_RIGHT ? Detour.banFloor(mapdata$block1.id, l) : Detour.banBlock(mapdata$block1.id);
                         Sfx.deny();
                         return true;
                      } else {
-                        if (ev.button() == 1) {
+                        if (ev.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                            NavApp.setDestBlock(mapdata$block1, l);
                            this.setTo(mapdata$block1.name);
                            Sfx.confirm();
                            this.tourPass("dest.set");
-                        } else if (ev.button() == 0) {
+                        } else if (ev.button() == InputConstants.MOUSE_BUTTON_LEFT) {
                            Sfx.click();
                         }
 
@@ -3075,7 +3073,7 @@ public class NavScreen extends Screen {
                   } else if (this.inspectId >= 0) {
                      this.inspectId = -1;
                      return true;
-                  } else if (ev.button() == 0 && this.inMap(i, j)) {
+                  } else if (ev.button() == InputConstants.MOUSE_BUTTON_LEFT && this.inMap(i, j)) {
                      this.dragging = true;
                      this.disableFollow();
                      this.lastMx = ev.x();
@@ -3158,7 +3156,7 @@ public class NavScreen extends Screen {
 
    private void openMapDiscord() {
       try {
-         Util.getPlatform().openUri(URI.create("https://discord.gg/9SMG9gSaW8"));
+         Blaze3D.openUri(URI.create("https://discord.gg/9SMG9gSaW8"));
          NavApp.status = "чат картографов открыт";
          Sfx.click();
       } catch (Exception exception) {
@@ -3169,7 +3167,7 @@ public class NavScreen extends Screen {
 
    private void openNiiDiscord() {
       try {
-         Util.getPlatform().openUri(URI.create("https://discord.gg/Cwsaut4YT9"));
+         Blaze3D.openUri(URI.create("https://discord.gg/Cwsaut4YT9"));
          NavApp.status = "НИИ картографии";
          Sfx.click();
       } catch (Exception exception) {
@@ -3180,7 +3178,7 @@ public class NavScreen extends Screen {
 
    private void openFishSite() {
       try {
-         Util.getPlatform().openUri(URI.create("https://fish.audio/app/api-keys"));
+         Blaze3D.openUri(URI.create("https://fish.audio/app/api-keys"));
          NavApp.status = "в браузере создай ключ, скопируй его и вставь сюда";
          Sfx.click();
       } catch (Exception exception) {
@@ -3337,7 +3335,7 @@ public class NavScreen extends Screen {
    @Override
    public boolean keyPressed(KeyEvent ev) {
       int i = ev.key();
-      if (i == 256) {
+      if (i == InputConstants.KEY_ESCAPE) {
          if (legend) {
             legend = false;
             return true;
@@ -3371,7 +3369,7 @@ public class NavScreen extends Screen {
          }
       }
 
-      if (i == 257 || i == 335) {
+      if (i == InputConstants.KEY_RETURN || i == InputConstants.KEY_NUMPADENTER) {
          if (this.gridFocused()) {
             this.applyGrid();
             return true;
@@ -3397,20 +3395,20 @@ public class NavScreen extends Screen {
          }
       }
 
-      if (i == 265 && this.open != null) {
+      if (i == InputConstants.KEY_UP && this.open != null) {
          this.listScroll = Math.max(0, this.listScroll - 1);
          Sfx.scroll(1);
          return true;
       }
 
-      if (i == 264 && this.open != null) {
+      if (i == InputConstants.KEY_DOWN && this.open != null) {
          this.listScroll = Math.min(Math.max(0, this.rows.size() - 1), this.listScroll + 1);
          Sfx.scroll(-1);
          return true;
       }
 
       if (!this.typing()) {
-         if (i == 265) {
+         if (i == InputConstants.KEY_UP) {
             this.layer++;
             this.clampLayer();
             this.disableFollow();
@@ -3419,7 +3417,7 @@ public class NavScreen extends Screen {
             return true;
          }
 
-         if (i == 264) {
+         if (i == InputConstants.KEY_DOWN) {
             this.layer--;
             this.clampLayer();
             this.disableFollow();
@@ -3428,56 +3426,56 @@ public class NavScreen extends Screen {
             return true;
          }
 
-         if (i == 72) {
+         if (i == InputConstants.KEY_H) {
             this.toggleInk();
             Sfx.toggle(routeInk > 0);
             return true;
          }
 
-         if (i == 262 && this.hasRoute()) {
+         if (i == InputConstants.KEY_RIGHT && this.hasRoute()) {
             this.stepBy(1);
             Sfx.click();
             return true;
          }
 
-         if (i == 263 && this.hasRoute()) {
+         if (i == InputConstants.KEY_LEFT && this.hasRoute()) {
             this.stepBy(-1);
             Sfx.click();
             return true;
          }
 
-         if (i == 70) {
+         if (i == InputConstants.KEY_F) {
             this.centerMap();
             Sfx.click();
             return true;
          }
 
-         if (i == 261 || i == 92) {
+         if (i == InputConstants.KEY_DELETE || i == InputConstants.KEY_BACKSLASH) {
             this.wipeRoute();
             return true;
          }
 
-         if (i == 91) {
+         if (i == InputConstants.KEY_LBRACKET) {
             this.skipFloorAct();
             return true;
          }
 
-         if (i == 93) {
+         if (i == InputConstants.KEY_RBRACKET) {
             this.skipBlockAct();
             return true;
          }
 
-         if (i == 59) {
+         if (i == InputConstants.KEY_SEMICOLON) {
             this.skipStepAct();
             return true;
          }
 
-         if (i == 71) {
+         if (i == InputConstants.KEY_G) {
             this.pressGuide();
             return true;
          }
 
-         if (i == 79) {
+         if (SamosborNavClient.open.matches(ev)) {
             this.onClose();
             return true;
          }
@@ -4575,8 +4573,7 @@ public class NavScreen extends Screen {
          return false;
       }
 
-      Window window = this.minecraft.getWindow();
-      return InputConstants.isKeyDown(window, 340) || InputConstants.isKeyDown(window, 344);
+      return InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) || InputConstants.isKeyDown(InputConstants.KEY_RSHIFT);
    }
 
    @Environment(EnvType.CLIENT)

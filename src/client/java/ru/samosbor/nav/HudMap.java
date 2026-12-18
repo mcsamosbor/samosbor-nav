@@ -5,7 +5,7 @@ import java.util.HashSet;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
 import org.joml.Matrix3x2fStack;
 
@@ -16,7 +16,7 @@ public final class HudMap {
    private HudMap() {
    }
 
-   public static void render(GuiGraphics g, Font font, LocalPlayer p, int sw, int sh) {
+   public static void render(GuiGraphicsExtractor g, Font font, LocalPlayer p, int sw, int sh) {
       if (GridConfig.mapOn && MapData.ready && !MapData.BLOCKS.isEmpty()) {
          try {
             renderMap(g, font, p, sw, sh);
@@ -26,7 +26,7 @@ public final class HudMap {
       }
    }
 
-   private static void renderMap(GuiGraphics g, Font font, LocalPlayer p, int sw, int sh) {
+   private static void renderMap(GuiGraphicsExtractor g, Font font, LocalPlayer p, int sw, int sh) {
       int i = GridConfig.winSize();
       int j = 8;
       int k;
@@ -63,7 +63,7 @@ public final class HudMap {
 
       try {
          drawHalo(g, font, s, k + j1 + 6, k1, i2, 9, mapdata$block != null ? -1 : -7699600, 0.04F);
-         g.drawString(font, "С", k + i - j1 - l1 + 3, k1, -8760296, false);
+         g.text(font, "С", k + i - j1 - l1 + 3, k1, -8760296, false);
       } finally {
          g.disableScissor();
       }
@@ -184,7 +184,7 @@ public final class HudMap {
       return new int[]{(int)Math.round(offX + (here.positionX + d0 * d2) * zoom), (int)Math.round(offY + (-here.positionY + d1 * d3) * zoom)};
    }
 
-   private static void you(GuiGraphics g, int px, int py, float yaw) {
+   private static void you(GuiGraphicsExtractor g, int px, int py, float yaw) {
       Skin.you(g, px, py, Math.toRadians(yaw), -2057678, false);
    }
 
@@ -226,7 +226,7 @@ public final class HudMap {
       return b.type != null && !"residential".equals(b.type) && !b.isPipe ? Ui.mix(green, Style.cell(b), 0.28F) : green;
    }
 
-   private static void outline(GuiGraphics g, int[] r, int c) {
+   private static void outline(GuiGraphicsExtractor g, int[] r, int c) {
       if (r[2] - r[0] >= 3 && r[3] - r[1] >= 3) {
          int i = r[0];
          int j = r[1];
@@ -239,7 +239,7 @@ public final class HudMap {
       }
    }
 
-   static void label(GuiGraphics g, Font font, MapData.Block b, int[] r, int layer) {
+   static void label(GuiGraphicsExtractor g, Font font, MapData.Block b, int[] r, int layer) {
       int i = r[2] - r[0];
       int j = r[3] - r[1];
       if (i >= 6 && j >= 6) {
@@ -256,7 +256,7 @@ public final class HudMap {
       }
    }
 
-   static void drawScaled(GuiGraphics g, Font font, String s, int x, int y, int maxW, int maxH, int color) {
+   static void drawScaled(GuiGraphicsExtractor g, Font font, String s, int x, int y, int maxW, int maxH, int color) {
       if (s != null && !s.isEmpty() && maxW >= 2 && maxH >= 2) {
          int i = Math.max(1, font.width(s));
          int j = Math.max(1, 9);
@@ -266,7 +266,7 @@ public final class HudMap {
             matrix3x2fstack.pushMatrix();
             matrix3x2fstack.translate(x, y);
             matrix3x2fstack.scale(f, f);
-            g.drawString(font, s, 0, 0, color, false);
+            g.text(font, s, 0, 0, color, false);
             matrix3x2fstack.popMatrix();
          }
       }
@@ -296,7 +296,7 @@ public final class HudMap {
       return new int[]{sx, sy, sx + w, sy + h};
    }
 
-   static void drawHalo(GuiGraphics g, Font font, String s, int x, int y, int maxW, int maxH, int color, float min) {
+   static void drawHalo(GuiGraphicsExtractor g, Font font, String s, int x, int y, int maxW, int maxH, int color, float min) {
       if (s != null && !s.isEmpty() && maxW >= 2 && maxH >= 2) {
          int i = Math.max(1, font.width(s));
          int j = Math.max(1, 9);
@@ -309,11 +309,11 @@ public final class HudMap {
             matrix3x2fstack.translate(x + (maxW - f1) * 0.5F, y + (maxH - f2) * 0.5F);
             matrix3x2fstack.scale(f, f);
             int k = -535818224;
-            g.drawString(font, s, -1, 0, k, false);
-            g.drawString(font, s, 1, 0, k, false);
-            g.drawString(font, s, 0, -1, k, false);
-            g.drawString(font, s, 0, 1, k, false);
-            g.drawString(font, s, 0, 0, color, false);
+            g.text(font, s, -1, 0, k, false);
+            g.text(font, s, 1, 0, k, false);
+            g.text(font, s, 0, -1, k, false);
+            g.text(font, s, 0, 1, k, false);
+            g.text(font, s, 0, 0, color, false);
             matrix3x2fstack.popMatrix();
          }
       }

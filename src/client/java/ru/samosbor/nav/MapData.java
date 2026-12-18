@@ -23,6 +23,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.Map.Entry;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -446,6 +447,19 @@ public final class MapData {
       startFetch(false);
    }
 
+   /** Сбросить загруженную карту и взять выбранную в {@link GridConfig#mapId}. Ответы по старой карте отбрасываются по epoch. */
+   public static synchronized void switchMap() {
+      epoch++;
+      fetching = false;
+      ready = false;
+      lastSig = "";
+      lastOkAt = 0L;
+      nextTryAt = 0L;
+      commit(List.of(), List.of());
+      AtlasStore.load();
+      ensure(null);
+   }
+
    private static synchronized void startFetch(boolean force) {
       if (!fetching) {
          long i = System.currentTimeMillis();
@@ -466,14 +480,15 @@ public final class MapData {
             error = "загрузка";
          }
 
-         POOL.execute(() -> download(j));
+         String mapId = GridConfig.mapId;
+         POOL.execute(() -> download(j, mapId));
       }
    }
 
-   private static void download(int gen) {
+   private static void download(int gen, String mapId) {
       try {
-         String s = paged("/rest/v1/blocks?select=id,data,position_x,position_y,layer&order=id.asc");
-         String s1 = paged("/rest/v1/transitions?select=id,from_block_id,to_block_id,from_floor,from_position,to_floor,to_position&order=id.asc");
+         String s = paged("/rest/v1/blocks?select=id,data,position_x,position_y,layer&map_id=eq." + mapId + "&order=id.asc");
+         String s1 = paged("/rest/v1/transitions?select=id,from_block_id,to_block_id,from_floor,from_position,to_floor,to_position&map_id=eq." + mapId + "&order=id.asc");
          applyNetwork(gen, s, s1, null);
       } catch (Throwable throwable) {
          applyNetwork(gen, null, null, throwable);
@@ -658,7 +673,7 @@ public final class MapData {
    }
 
    private static Path cacheFile() {
-      return FabricLoader.getInstance().getConfigDir().resolve("samosbor-nav-map.json");
+      return FabricLoader.getInstance().getConfigDir().resolve("samosbor-nav-map-" + GridConfig.mapId + ".json");
    }
 
    private static void loadCache() {
@@ -757,7 +772,7 @@ public final class MapData {
                mapdata$block.type = blockType(str(jsonobject1, "type", str(jsonobject, "type", "residential")));
                mapdata$block.direction = direction(str(jsonobject1, "direction", str(jsonobject, "direction", "up")));
                mapdata$block.minFloor = intOr(jsonobject1, "min_floor", 0);
-               mapdata$block.maxFloor = intOr(jsonobject1, "max_floor", mapdata$block.minFloor);
+               mapdata$block.maxFloor = intOr(jsonobject1, "max_floor", 0);
                if (mapdata$block.maxFloor < mapdata$block.minFloor) {
                   mapdata$block.maxFloor = mapdata$block.minFloor;
                }
@@ -771,7 +786,7 @@ public final class MapData {
                mapdata$block.hasBalcony = bool(jsonobject1, "has_balcony");
                mapdata$block.isPipe = bool(jsonobject1, "is_pipe");
                mapdata$block.floodFloor = num(jsonobject1, "flood_floor");
-               readDoubleFloors(mapdata$block, jsonobject1);
+               readTallFloors(mapdata$block, jsonobject1);
                addFlight(mapdata$block, jsonobject1, "left_flight");
                addFlight(mapdata$block, jsonobject1, "right_flight");
                if (mapdata$block.middleOnly || mapdata$block.flights.isEmpty()) {
@@ -792,14 +807,18 @@ public final class MapData {
       return list;
    }
 
-   private static void readDoubleFloors(MapData.Block b, JsonObject data) {
-      if (data.has("double_floors") && data.get("double_floors").isJsonArray()) {
-         Set<Integer> set = new HashSet<>();
+   /** Двойные и тройные этажи; при конфликте списков выигрывает тройной, как на сайте. */
+   private static void readTallFloors(MapData.Block b, JsonObject data) {
+      readTallFloors(b, data, "double_floors", 2);
+      readTallFloors(b, data, "triple_floors", 3);
+   }
 
-         for (JsonElement jsonelement : data.getAsJsonArray("double_floors")) {
+   private static void readTallFloors(MapData.Block b, JsonObject data, String key, int height) {
+      if (data.has(key) && data.get(key).isJsonArray()) {
+         for (JsonElement jsonelement : data.getAsJsonArray(key)) {
             Integer integer = num(jsonelement);
-            if (integer != null && integer >= b.minFloor && integer <= b.maxFloor && set.add(integer)) {
-               b.doubleFloors.add(integer);
+            if (integer != null && integer >= b.minFloor && integer <= b.maxFloor) {
+               b.tallFloors.put(integer, height);
             }
          }
       }
@@ -1098,19 +1117,23 @@ public final class MapData {
       public boolean hasBalcony;
       public boolean isPipe;
       public Integer floodFloor;
-      public final List<Integer> doubleFloors = new ArrayList<>();
+      /** Отображаемый этаж → высота в слотах (2 или 3), по возрастанию этажа. */
+      public final TreeMap<Integer, Integer> tallFloors = new TreeMap<>();
       public final List<MapData.Flight> flights = new ArrayList<>();
       public final List<MapData.Place> places = new ArrayList<>();
       public final Map<Integer, Map<String, String>> flightStatus = new HashMap<>();
       public final Map<Integer, Map<String, String>> passages = new HashMap<>();
 
       public int extraSlots() {
+         return this.extraSlotsBelow(Integer.MAX_VALUE);
+      }
+
+      /** Сколько лишних слотов добавляют высокие этажи ниже указанного отображаемого. */
+      private int extraSlotsBelow(int display) {
          int i = 0;
 
-         for (int j : this.doubleFloors) {
-            if (j >= this.minFloor && j <= this.maxFloor) {
-               i++;
-            }
+         for (int height : this.tallFloors.headMap(display).values()) {
+            i += height - 1;
          }
 
          return i;
@@ -1134,50 +1157,26 @@ public final class MapData {
       }
 
       public int firstSlotOfDisplay(int display) {
-         int i = 0;
-         List<Integer> list = new ArrayList<>(this.doubleFloors);
-         list.sort(Integer::compareTo);
-
-         for (int j : list) {
-            if (j >= this.minSlot() && j <= this.maxFloor && j < display) {
-               i++;
-            }
-         }
-
-         return display + i;
+         return display + this.extraSlotsBelow(display);
       }
 
       public String displayFloor(int slot) {
-         List<Integer> list = new ArrayList<>();
+         int extra = 0;
 
-         for (int i : this.doubleFloors) {
-            if (i >= this.minFloor && i <= this.maxFloor) {
-               list.add(i);
+         for (Map.Entry<Integer, Integer> tall : this.tallFloors.entrySet()) {
+            int sub = slot - (tall.getKey() + extra) + 1;
+            if (sub < 1) {
+               break;
             }
+
+            if (sub <= tall.getValue()) {
+               return tall.getKey() + "/" + sub;
+            }
+
+            extra += tall.getValue() - 1;
          }
 
-         list.sort(Integer::compareTo);
-
-         for (int l : list) {
-            int j = this.firstSlotOfDisplay(l);
-            if (slot == j) {
-               return l + "/1";
-            }
-
-            if (slot == j + 1) {
-               return l + "/2";
-            }
-         }
-
-         int k = 0;
-
-         for (int i1 : list) {
-            if (this.firstSlotOfDisplay(i1) < slot) {
-               k++;
-            }
-         }
-
-         return String.valueOf(slot - k);
+         return String.valueOf(slot - extra);
       }
 
       public int placeSlot(int floor) {
@@ -1235,7 +1234,7 @@ public final class MapData {
             return false;
          } else if (p.floor != this.displayNumber(slot) && p.floor != slot) {
             int i = this.firstSlotOfDisplay(p.floor);
-            return !this.doubleFloors.contains(p.floor) ? slot == i : slot == i || slot == i + 1;
+            return slot >= i && slot < i + this.tallFloors.getOrDefault(p.floor, 1);
          } else {
             return true;
          }

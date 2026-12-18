@@ -401,7 +401,7 @@ final class AliceTts {
             minecraft.execute(() -> {
                LocalPlayer localplayer = minecraft.player;
                if (localplayer != null) {
-                  localplayer.displayClientMessage(Component.literal("§bнавигатор §8· §7" + text), false);
+                  localplayer.sendSystemMessage(Component.literal("§bнавигатор §8· §7" + text));
                } else {
                   NavIo.note("озвучка: " + text);
                }
