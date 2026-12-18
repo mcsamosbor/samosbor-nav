@@ -44,13 +44,9 @@ final class FishAlice {
       return s != null && !s.isBlank();
    }
 
+   /** Только ключ, который игрок сам вставил в настройках: чужие ключи из окружения системы не берём. */
    static String key() {
-      if (GridConfig.fishKey != null && !GridConfig.fishKey.isBlank()) {
-         return GridConfig.fishKey.trim();
-      }
-
-      String s = System.getenv("FISH_API_KEY");
-      return s == null ? "" : s.trim();
+      return GridConfig.fishKey == null ? "" : GridConfig.fishKey.trim();
    }
 
    static String status() {
