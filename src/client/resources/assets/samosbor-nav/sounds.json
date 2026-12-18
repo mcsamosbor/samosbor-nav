@@ -1,0 +1,182 @@
+{
+  "ui.open": {
+    "subtitle": "subtitle.samosbor-nav.ui.open",
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/open",
+        "stream": false
+      }
+    ]
+  },
+  "ui.close": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/close",
+        "stream": false
+      }
+    ]
+  },
+  "ui.click": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/click",
+        "stream": false
+      },
+      {
+        "name": "samosbor-nav:ui/click2",
+        "stream": false
+      },
+      {
+        "name": "samosbor-nav:ui/click3",
+        "stream": false
+      }
+    ]
+  },
+  "ui.tick": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/tick",
+        "stream": false
+      }
+    ]
+  },
+  "ui.toggle": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/toggle",
+        "stream": false
+      }
+    ]
+  },
+  "ui.confirm": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/confirm",
+        "stream": false
+      }
+    ]
+  },
+  "ui.route": {
+    "subtitle": "subtitle.samosbor-nav.ui.route",
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/route",
+        "stream": false
+      }
+    ]
+  },
+  "ui.deny": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/deny",
+        "stream": false
+      }
+    ]
+  },
+  "ui.ping": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/ping",
+        "stream": false
+      }
+    ]
+  },
+  "ui.step": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/step",
+        "stream": false
+      }
+    ]
+  },
+  "ui.scan": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/scan",
+        "stream": false
+      }
+    ]
+  },
+  "ui.type": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/type",
+        "stream": false
+      },
+      {
+        "name": "samosbor-nav:ui/type2",
+        "stream": false
+      },
+      {
+        "name": "samosbor-nav:ui/type3",
+        "stream": false
+      }
+    ]
+  },
+  "ui.glitch": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/glitch",
+        "stream": false
+      }
+    ]
+  },
+  "ui.focus": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/focus",
+        "stream": false
+      }
+    ]
+  },
+  "ui.select": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/select",
+        "stream": false
+      }
+    ]
+  },
+  "ui.flip": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/flip",
+        "stream": false
+      }
+    ]
+  },
+  "ui.floor": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/floor",
+        "stream": false
+      }
+    ]
+  },
+  "ui.pin": {
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/pin",
+        "stream": false
+      }
+    ]
+  },
+  "ui.arrive": {
+    "subtitle": "subtitle.samosbor-nav.ui.arrive",
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/arrive",
+        "stream": false
+      }
+    ]
+  },
+  "ui.reroute": {
+    "subtitle": "subtitle.samosbor-nav.ui.reroute",
+    "sounds": [
+      {
+        "name": "samosbor-nav:ui/reroute",
+        "stream": false
+      }
+    ]
+  }
+}

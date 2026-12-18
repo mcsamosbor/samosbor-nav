@@ -1,0 +1,17 @@
+{
+  "key.category.samosbor-nav.main": "Навигатор",
+  "key.samosbor-nav.open": "Открыть навигатор",
+  "key.samosbor-nav.toggle": "Плашка со стрелкой вкл/выкл",
+  "key.samosbor-nav.cancel": "Сбросить маршрут",
+  "key.samosbor-nav.map": "Угол мини-карты",
+  "key.samosbor-nav.zoom-in": "Мини-карта ближе",
+  "key.samosbor-nav.zoom-out": "Мини-карта дальше",
+  "key.samosbor-nav.voice": "Повторить шаг голосом",
+  "key.samosbor-nav.skip-floor": "Обойти этаж",
+  "key.samosbor-nav.skip-block": "Обойти корпус",
+  "key.samosbor-nav.skip-step": "Обойти проход",
+  "subtitle.samosbor-nav.ui.open": "Навигатор: окно",
+  "subtitle.samosbor-nav.ui.route": "Навигатор: маршрут",
+  "subtitle.samosbor-nav.ui.arrive": "Навигатор: пришли",
+  "subtitle.samosbor-nav.ui.reroute": "Навигатор: новый путь"
+}

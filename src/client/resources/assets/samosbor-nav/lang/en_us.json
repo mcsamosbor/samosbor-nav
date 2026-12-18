@@ -1,0 +1,17 @@
+{
+  "key.category.samosbor-nav.main": "Navigator",
+  "key.samosbor-nav.open": "Navigator",
+  "key.samosbor-nav.toggle": "HUD",
+  "key.samosbor-nav.cancel": "Clear route",
+  "key.samosbor-nav.map": "Map corner",
+	"key.samosbor-nav.zoom-in": "Map zoom in",
+	"key.samosbor-nav.zoom-out": "Map zoom out",
+	"key.samosbor-nav.voice": "Repeat current step",
+	"key.samosbor-nav.skip-floor": "Skip floor",
+	"key.samosbor-nav.skip-block": "Skip block",
+	"key.samosbor-nav.skip-step": "Skip this passage",
+	"subtitle.samosbor-nav.ui.open": "Navigator: on",
+	"subtitle.samosbor-nav.ui.route": "Navigator: route",
+	"subtitle.samosbor-nav.ui.arrive": "Navigator: arrived",
+	"subtitle.samosbor-nav.ui.reroute": "Navigator: rerouting"
+}
