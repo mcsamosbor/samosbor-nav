@@ -17,7 +17,7 @@ public final class NavHud {
    }
 
    public static void render(GuiGraphicsExtractor g, DeltaTracker ticks) {
-      if (visible) {
+      if (visible && !WorldDetect.outside()) {
          Minecraft minecraft = Minecraft.getInstance();
          LocalPlayer localplayer = minecraft.player;
          if (localplayer != null && !minecraft.gui.hud.isHidden() && minecraft.gui.screen() == null) {

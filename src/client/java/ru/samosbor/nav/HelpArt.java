@@ -449,11 +449,9 @@ public final class HelpArt {
    }
 
    private static void bug(GuiGraphicsExtractor g, Font font, int x, int y, int w, int h) {
-      int i = y + (h - 44) / 2;
-      g.text(font, "мод:", x, i, -7699600, false);
-      g.text(font, Ui.fit(font, "nemoza.", w), x, i + 10, -2057678, false);
-      g.text(font, "карта:", x, i + 24, -7699600, false);
-      g.text(font, Ui.fit(font, "картографы", w), x, i + 34, -2057678, false);
+      int i = y + (h - 20) / 2;
+      g.text(font, Ui.fit(font, "мод и карта:", w), x, i, -7699600, false);
+      g.text(font, Ui.fit(font, "картографы", w), x, i + 10, -2057678, false);
    }
 
    @Environment(EnvType.CLIENT)

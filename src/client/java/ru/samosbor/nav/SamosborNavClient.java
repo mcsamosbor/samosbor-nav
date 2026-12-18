@@ -121,6 +121,7 @@ public class SamosborNavClient implements ClientModInitializer {
       UseBlockCallback.EVENT
          .register((player, world, hand, hit) -> (InteractionResult)(world.isClientSide() && ZoneEditor.on ? InteractionResult.FAIL : InteractionResult.PASS));
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
+         WorldDetect.tick(client);
          MapData.tick();
          NavIo.flushTell(client);
          if (client.player != null) {

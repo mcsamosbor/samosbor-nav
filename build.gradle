@@ -4,6 +4,7 @@ plugins {
 
 loom {
 	splitEnvironmentSourceSets()
+	accessWidenerPath = file("src/main/resources/samosbor-nav.classtweaker")
 
 	mods {
 		"samosbor-nav" {

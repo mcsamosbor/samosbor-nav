@@ -70,6 +70,8 @@ public final class GridConfig {
    /** Карты сервера: те же id, что в src/types/map.ts на сайте. */
    public static final List<String> MAP_IDS = List.of("main", "pve");
    public static String mapId = "main";
+   /** Миры, карту которых игрок указал сам: хеш сида → id карты, см. {@link WorldDetect}. */
+   public static final Map<String, String> worlds = new HashMap<>();
    public static final String[] CORNERS = new String[]{"верх слева", "верх справа", "низ справа", "низ слева"};
    private static final String[] CORNER_KEYS = new String[]{"tl", "tr", "br", "bl"};
    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -121,6 +123,7 @@ public final class GridConfig {
          boolean flag = seenMtime != -1L && !s1.equals(mapId);
          mapId = s1;
          readGrids(jsonobject);
+         readWorlds(jsonobject);
          mapOn = NavIo.flag(jsonobject, "mapOn", true);
          mapCorner = Math.floorMod(NavIo.integer(jsonobject, "mapCorner", 2), 4);
          mapWin = readMapWin(jsonobject);
@@ -181,6 +184,9 @@ public final class GridConfig {
       jsonobject.addProperty("crtOn", crtOn);
       jsonobject.addProperty("elev", elevMode);
       jsonobject.addProperty("mapId", mapId);
+      JsonObject jsonobject1 = new JsonObject();
+      worlds.forEach(jsonobject1::addProperty);
+      jsonobject.add("worlds", jsonobject1);
       JsonArray jsonarray = new JsonArray();
 
       for (int i : zoneAvoid) {
@@ -211,6 +217,20 @@ public final class GridConfig {
       }
 
       readGrid(GRIDS.getOrDefault(mapId, new JsonObject()));
+   }
+
+   private static void readWorlds(JsonObject o) {
+      worlds.clear();
+      if (o.has("worlds") && o.get("worlds").isJsonObject()) {
+         JsonObject jsonobject = o.getAsJsonObject("worlds");
+
+         for (String seed : jsonobject.keySet()) {
+            String id = NavIo.str(jsonobject, seed, "");
+            if (MAP_IDS.contains(id)) {
+               worlds.put(seed, id);
+            }
+         }
+      }
    }
 
    private static void writeGrids(JsonObject o) {

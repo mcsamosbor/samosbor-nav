@@ -8,10 +8,11 @@
 	"contact": {
 		"homepage": "https://samosbor.online",
 		"sources": "https://github.com/mcsamosbor/samosbor-nav",
-		"issues": "https://github.com/mcsamosbor/samosbor-nav/issues"
+		"issues": "https://discord.gg/9SMG9gSaW8"
 	},
 	"license": "MIT",
 	"environment": "client",
+	"accessWidener": "samosbor-nav.classtweaker",
 	"entrypoints": {
 		"main": ["ru.samosbor.nav.SamosborNav"],
 		"client": ["ru.samosbor.nav.SamosborNavClient"]

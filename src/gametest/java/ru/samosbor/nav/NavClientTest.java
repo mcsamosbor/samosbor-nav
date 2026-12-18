@@ -10,14 +10,23 @@ import java.nio.file.Path;
 import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerConnection;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 
 /** Прогон мода в настоящем клиенте на живой карте (нужен интернет, база только читается). */
 public final class NavClientTest implements FabricClientGameTest {
    @Override
    public void runTest(ClientGameTestContext ctx) {
       ctx.getInput().resizeWindow(1600, 900);
+      if (!WorldDetect.KNOWN.values().containsAll(GridConfig.MAP_IDS) || !GridConfig.MAP_IDS.containsAll(WorldDetect.KNOWN.values())) {
+         throw new AssertionError("Список миров не совпадает со списком карт");
+      }
+
+      TestWorldSave save;
       try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
+         save = world.getWorldSave();
          ctx.waitFor(mc -> MapData.ready && !MapData.BLOCKS.isEmpty(), 1200);
          world.getServer().runCommand("gamemode spectator @a");
          ctx.runOnClient(mc -> dumpFloors());
@@ -67,6 +76,21 @@ public final class NavClientTest implements FabricClientGameTest {
          ctx.waitForScreen(NavScreen.class);
          ctx.waitTicks(30);
          ctx.takeScreenshot("5-pve");
+         ctx.getInput().setCursorPos(1463, 148);
+         ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+         ctx.waitTicks(10);
+         ctx.takeScreenshot("6-help");
+         ctx.getInput().setCursorPos(287, 480);
+         ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+         ctx.waitTicks(5);
+         ctx.getInput().setCursorPos(900, 450);
+         for (int i = 0; i < 40; i++) {
+            ctx.getInput().scroll(-1.0);
+            ctx.waitTick();
+         }
+         ctx.takeScreenshot("7-help-bugs");
+         ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+         ctx.waitTicks(5);
          ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
          ctx.waitFor(mc -> mc.gui.screen() == null);
          // Сетки карт хранятся раздельно и переживают перечитывание файла.
@@ -82,6 +106,30 @@ public final class NavClientTest implements FabricClientGameTest {
          check(ctx, world, from, from.minSlot());
          log("сетка main: " + ctx.computeOnClient(mc -> GridConfig.summary()));
          log("блоков: main " + main + ", pve " + pve + ", снова main " + ctx.computeOnClient(mc -> MapData.BLOCKS.size()));
+         // Игрок сам выбрал для этого мира PvE, потом заглянул на основную карту.
+         ctx.runOnClient(mc -> {
+            GridConfig.setWorld("pve");
+            WorldDetect.remember("pve");
+            GridConfig.setWorld("main");
+            GridConfig.load();
+         });
+      }
+
+      try (TestSingleplayerContext world = save.open()) {
+         ctx.waitFor(mc -> "pve".equals(GridConfig.mapId), 200);
+         ctx.waitFor(mc -> MapData.ready && MapData.BLOCKS.stream().anyMatch(b -> "УК-5".equals(b.name)), 1200);
+         log("при повторном входе узнал мир: " + ctx.computeOnClient(mc -> GridConfig.mapName()));
+         ctx.waitTicks(120);
+      }
+
+      // Чужое измерение на сервере — это лобби: там мод молчит.
+      try (TestDedicatedServerContext server = ctx.worldBuilder().createServer(); TestDedicatedServerConnection connection = server.connect()) {
+         ctx.waitTicks(120);
+         if (!ctx.computeOnClient(mc -> WorldDetect.outside() && WorldGuess.guess(mc.player.getX(), mc.player.getY(), mc.player.getZ()) == null)) {
+            throw new AssertionError("Не узнал лобби");
+         }
+         log("лобби узнано");
+         ctx.takeScreenshot("8-lobby");
       }
    }
 

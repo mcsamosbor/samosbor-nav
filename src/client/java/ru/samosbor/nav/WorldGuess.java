@@ -159,6 +159,10 @@ public final class WorldGuess {
    }
 
    public static WorldGuess.Hit guess(double x, double y, double z) {
+      if (WorldDetect.outside()) {
+         return null;
+      }
+
       int i = MapData.version();
       int j = gridKey();
       if (x == cacheX && y == cacheY && z == cacheZ && cacheReady == MapData.ready && cacheVer == i && cacheGrid == j) {

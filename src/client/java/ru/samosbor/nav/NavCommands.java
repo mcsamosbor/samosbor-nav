@@ -90,6 +90,7 @@ public final class NavCommands {
                for (String id : GridConfig.MAP_IDS) {
                   world.then(ClientCommands.literal(id).executes(ctx -> {
                      msg(GridConfig.setWorld(id));
+                     WorldDetect.remember(id);
                      return 1;
                   }));
                }

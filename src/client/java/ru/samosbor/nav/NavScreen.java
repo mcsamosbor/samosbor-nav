@@ -1812,14 +1812,11 @@ public class NavScreen extends Screen {
 
       int i6 = i1 + k - i - 28;
       int k6 = l + i;
-      int i7 = this.font.width("ошибка на карте → дискорд картографов");
+      int i7 = this.font.width(Help.MAP_DISCORD_HINT);
       boolean flag3 = this.zone(mx, my, "help.discord", k6, i6 - 2, i7 + 2, 12, 0);
-      g.text(this.font, "ошибка на карте → дискорд картографов", k6, i6, flag3 ? -2057678 : -7699600, false);
+      g.text(this.font, Help.MAP_DISCORD_HINT, k6, i6, flag3 ? -2057678 : -7699600, false);
       g.text(this.font, s, k6 + i7 + 8, i6, -10857144, false);
-      int k7 = i6 + 11;
-      int l7 = this.font.width("ошибка мода → дискорд nemoza. (клик: скопировать ник)");
-      boolean flag4 = this.zone(mx, my, "help.author", k6, k7 - 2, l7 + 2, 12, 0);
-      g.text(this.font, "ошибка мода → дискорд nemoza. (клик: скопировать ник)", k6, k7, flag4 ? -2057678 : -7699600, false);
+      g.text(this.font, Help.AUTHOR, k6, i6 + 11, -10857144, false);
       this.btn(g, mx, my, "help.prev", "◀", l + j - i - 40 - 4 - 40, i1 + k - i - 16, 40, 16, false, -2057678);
       this.btn(g, mx, my, "help.next", "▶", l + j - i - 40, i1 + k - i - 16, 40, 16, false, -2057678);
    }
@@ -2611,11 +2608,6 @@ public class NavScreen extends Screen {
             return true;
          }
 
-         if ("help.author".equals(s3)) {
-            this.openAuthorDiscord();
-            return true;
-         }
-
          if (!"help".equals(s3) && !"help.close".equals(s3) && !s3.startsWith("help")) {
             legend = false;
             Sfx.click();
@@ -3089,7 +3081,7 @@ public class NavScreen extends Screen {
 
    private boolean isPaletteChild(String id) {
       return switch (id) {
-         case "row", "place", "pin", "pin.add", "pin.del", "pin.edit", "map.pin", "pick.here", "field.from", "field.to", "floor.from", "floor.to", "help", "help.tour", "help.close", "help.topic", "help.prev", "help.next", "help.discord", "help.author", "look.row", "look.mark", "look.clear", "look.panel", "btn.look" -> true;
+         case "row", "place", "pin", "pin.add", "pin.del", "pin.edit", "map.pin", "pick.here", "field.from", "field.to", "floor.from", "floor.to", "help", "help.tour", "help.close", "help.topic", "help.prev", "help.next", "help.discord", "look.row", "look.mark", "look.clear", "look.panel", "btn.look" -> true;
          default -> false;
       };
    }
@@ -3137,20 +3129,6 @@ public class NavScreen extends Screen {
             GridConfig.save();
             AliceTts.clearWarn();
          }
-      }
-   }
-
-   private void openAuthorDiscord() {
-      try {
-         if (this.minecraft != null) {
-            this.minecraft.keyboardHandler.setClipboard("nemoza.");
-         }
-
-         NavApp.status = "ник nemoza. скопирован — найди его в дискорде";
-         Sfx.click();
-      } catch (Exception exception) {
-         NavApp.status = "дискорд: nemoza.";
-         Sfx.deny();
       }
    }
 

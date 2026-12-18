@@ -10,10 +10,9 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 @Environment(EnvType.CLIENT)
 public final class Help {
    public static final String MAP_DISCORD = "https://discord.gg/9SMG9gSaW8";
-   public static final String MAP_DISCORD_HINT = "ошибка на карте → дискорд картографов";
+   public static final String MAP_DISCORD_HINT = "ошибка мода или карты → дискорд картографов";
    public static final String NII_DISCORD = "https://discord.gg/Cwsaut4YT9";
-   public static final String AUTHOR_DISCORD = "nemoza.";
-   public static final String AUTHOR_DISCORD_HINT = "ошибка мода → дискорд nemoza. (клик: скопировать ник)";
+   public static final String AUTHOR = "автор мода — nemoza.";
 
    private Help() {
    }
@@ -124,7 +123,7 @@ public final class Help {
             e(
                "bug",
                "если что-то не так",
-               "Ошибка мода — линия, кнопки, голос — дискорд nemoza. (с точкой), клик по строке внизу скопирует ник.\nДверь в мире не там, где на схеме, — ошибка карты, это к картографам, ссылка внизу."
+               "Ошибка мода — линия, кнопки, голос.\nОшибка карты — дверь в мире не там, где на схеме.\nИ о том, и о другом пиши картографам в дискорд, ссылка внизу."
             )
          )
       };
