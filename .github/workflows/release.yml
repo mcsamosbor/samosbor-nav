@@ -1,0 +1,59 @@
+# Выпуск версии: поправить version в gradle.properties, описать изменения в README
+# («## Изменения в X.Y.Z»), закоммитить и отправить метку vX.Y.Z.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check that the tag matches the mod version
+        id: version
+        run: |
+          prop() { sed -n "s/^$1=//p" gradle.properties | tr -d '\r'; }
+          version="$(prop version)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Метка $GITHUB_REF_NAME не совпадает с version=$version в gradle.properties"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "minecraft=$(prop minecraft_version)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - name: Build
+        run: ./gradlew build --no-daemon --console=plain
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          MINECRAFT: ${{ steps.version.outputs.minecraft }}
+        run: |
+          {
+            echo "Для Minecraft $MINECRAFT. Нужны [Fabric Loader](https://fabricmc.net/use/installer/) и [Fabric API](https://modrinth.com/mod/fabric-api)."
+            echo
+            echo "Положите \`samosbor-nav-$VERSION.jar\` в папку \`mods\`. Навигатор открывается клавишей **K**."
+            echo
+            echo "## Изменения"
+            awk -v title="## Изменения в $VERSION" '{ sub(/\r$/, "") } $0 == title { on = 1; next } /^## / { on = 0 } on' README.md
+            echo
+            echo "Об ошибках пишите в [Discord картографов](https://discord.gg/9SMG9gSaW8)."
+          } > notes.md
+          cat notes.md
+          gh release create "$GITHUB_REF_NAME" "build/libs/samosbor-nav-$VERSION.jar" \
+            --title "Samosbor Nav $VERSION" --notes-file notes.md --verify-tag

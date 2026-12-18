@@ -6,7 +6,9 @@
 
 ## Установка
 
-Minecraft 26.3, Fabric Loader, Fabric API и `samosbor-nav-*.jar` в папку `mods`. Навигатор открывается клавишей **K**.
+1. Установите Minecraft 26.3 с [Fabric Loader](https://fabricmc.net/use/installer/).
+2. Положите в папку `mods` [Fabric API](https://modrinth.com/mod/fabric-api) и `samosbor-nav-*.jar` из [последнего релиза](https://github.com/mcsamosbor/samosbor-nav/releases/latest).
+3. Зайдите на сервер и нажмите **K**.
 
 ## Ошибки и предложения
 
@@ -17,6 +19,7 @@ Minecraft 26.3, Fabric Loader, Fabric API и `samosbor-nav-*.jar` в папку 
 Нужен JDK 25 (`JAVA_HOME`).
 
 - `gradlew build` — готовый jar в `build/libs`
+- метка `vX.Y.Z` в git — GitHub сам соберёт мод и выложит релиз (`.github/workflows/release.yml`)
 - `gradlew runClientGameTest` — прогон в настоящем клиенте со скриншотами в `build/run/clientGameTest/screenshots` (нужен интернет, база только читается)
 
 ## Лицензия
