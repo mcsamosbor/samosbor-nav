@@ -2,6 +2,7 @@ package ru.samosbor.nav;
 
 import com.mojang.blaze3d.Blaze3D;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.blaze3d.platform.Window;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -68,6 +69,12 @@ public class NavScreen extends Screen {
    private int listScroll;
    private int listVis = 1;
    private int listSel;
+   private int tileScroll;
+   private int tileOver;
+   private int banScroll;
+   private int banOver;
+   /** Верх и низ прокручиваемой области: то, что за краем, не нажимается. */
+   private int[] zoneClip;
    private final List<NavScreen.Row> rows = new ArrayList<>();
    private boolean typedSince;
    private int layer;
@@ -114,21 +121,61 @@ public class NavScreen extends Screen {
    private static final int[] GRID_BW = new int[]{60, 60, 56, 56};
    private static final String[] GRID_CAP = new String[]{"сдвиг x", "сдвиг z", "клетка x", "клетка z"};
    private boolean crashed;
-   private static final int SET_IN = 0;
-   private static final int SET_CAPS = 1;
-   private static final int SET_AVOID = 2;
-   private static final int SET_ELEV = 3;
-   private static final int SET_SOUND = 4;
-   private static final int SET_KEY = 5;
-   private static final int SET_HUD = 6;
-   private static final int SET_GRID = 7;
-   private static final int SET_END = 8;
+   private static final int SET_AVOID = 0;
+   private static final int SET_ELEV = 1;
+   private static final int SET_SOUND = 2;
+   private static final int SET_KEY = 3;
+   private static final int SET_HUD = 4;
+   private static final int SET_GRID = 5;
    private String hoverHint;
    private Help.Page[] bookCache;
    private String bookKeys;
 
    public NavScreen() {
       super(Component.literal("Навигатор"));
+   }
+
+   /**
+    * Масштаб окна навигатора. Вёрстке просторно от 640×400 и хватает 500×340, а при масштабе игры «авто»
+    * остаётся меньше: на Full HD это 4, то есть 480×270. Поэтому окно само берёт масштаб помельче, но не крупнее игрового.
+    */
+   static int fitScale(int w, int h, int scale) {
+      for (int i = scale; i > 2; i--) {
+         if (w / i >= 640 && h / i >= 400) {
+            return i;
+         }
+      }
+
+      return scale >= 2 && w / 2 >= 500 && h / 2 >= 340 ? 2 : 1;
+   }
+
+   private int gameScale() {
+      return this.minecraft.getWindow().calculateScale(this.minecraft.options.guiScale().get(), this.minecraft.isEnforceUnicode());
+   }
+
+   private void applyScale() {
+      Window window = this.minecraft.getWindow();
+      window.setGuiScale(fitScale(window.getWidth(), window.getHeight(), this.gameScale()));
+   }
+
+   /** Вызывается до init, поэтому экран сразу получает размеры в своём масштабе. */
+   @Override
+   public void added() {
+      super.added();
+      this.applyScale();
+   }
+
+   @Override
+   public void removed() {
+      super.removed();
+      this.minecraft.getWindow().setGuiScale(this.gameScale());
+   }
+
+   /** При смене размера окна игра снова ставит свой масштаб. */
+   @Override
+   public void resize(int w, int h) {
+      this.applyScale();
+      super.resize(this.minecraft.getWindow().getGuiScaledWidth(), this.minecraft.getWindow().getGuiScaledHeight());
    }
 
    @Override
@@ -226,55 +273,36 @@ public class NavScreen extends Screen {
       this.mute = false;
    }
 
+   /** Верх каждого раздела настроек. Если высоты мало, сжимаются промежутки между разделами. */
    private int[] setsLay() {
       int[] aint = this.modalRect();
-      int[][] aint1 = new int[][]{{Ui.inner(), 8, 1, 1}, {16, 6, 1, 1}, {12, 5, 0, 1}, {8, 4, 0, 1}, {8, 4, 0, 0}};
-      int[] aint2 = null;
-
-      for (int[] aint3 : aint1) {
-         aint2 = this.setsLay(aint, aint3[0], aint3[1], aint3[2] == 1, aint3[3] == 1);
-         if (aint2[8] <= aint[1] + aint[3]) {
-            break;
-         }
-      }
-
-      return aint2;
-   }
-
-   private int[] setsLay(int[] m, int in, int gap, boolean caps, boolean grid) {
-      int i = caps ? 12 : 0;
-      int j = m[1] + in + 28 + 12;
-      int k = j + 38 + gap;
-      int l = k + 18 + i + gap;
-      int i1 = l + 18 + i + gap;
-      int j1 = i1 + 18 + 12 + i + gap;
-      int k1 = grid ? j1 + 18 + gap + i + 12 : -1;
-      int l1 = grid ? k1 + 16 + gap + 18 + in : j1 + 18 + gap + 12 + in;
-      return new int[]{in, caps ? 1 : 0, j, k, l, i1, j1, k1, l1};
+      int i = Math.max(2, Math.min(8, (aint[3] - 304) / 5));
+      int j = aint[1] + Ui.inner() + 40;
+      int k = j + 38 + i;
+      int l = k + 30 + i;
+      int i1 = l + 30 + i;
+      int j1 = i1 + 42 + i;
+      int k1 = j1 + 42 + i;
+      return new int[]{j, k, l, i1, j1, k1};
    }
 
    private int[] gridOrigin() {
-      int[] aint = this.modalRect();
-      int[] aint1 = this.setsLay();
-      return new int[]{aint[0] + aint1[0], aint1[7]};
+      return new int[]{this.modalRect()[0] + Ui.inner(), this.setsLay()[SET_GRID]};
    }
 
    private void initSettings() {
       this.fromBox = this.toBox = null;
       int[] aint = this.gridOrigin();
-      if (aint[1] > 0) {
-         this.x0Box = this.numBox(aint[0] + GRID_DX[0], aint[1], GRID_BW[0], prettyNum(GridConfig.x0));
-         this.z0Box = this.numBox(aint[0] + GRID_DX[1], aint[1], GRID_BW[1], prettyNum(GridConfig.z0));
-         this.cellBox = this.numBox(aint[0] + GRID_DX[2], aint[1], GRID_BW[2], prettyNum(GridConfig.cell));
-         this.cellZBox = this.numBox(aint[0] + GRID_DX[3], aint[1], GRID_BW[3], prettyNum(GridConfig.cellZ));
-         this.addRenderableWidget(this.x0Box);
-         this.addRenderableWidget(this.z0Box);
-         this.addRenderableWidget(this.cellBox);
-         this.addRenderableWidget(this.cellZBox);
-      }
-
+      this.x0Box = this.numBox(aint[0] + GRID_DX[0], aint[1], GRID_BW[0], prettyNum(GridConfig.x0));
+      this.z0Box = this.numBox(aint[0] + GRID_DX[1], aint[1], GRID_BW[1], prettyNum(GridConfig.z0));
+      this.cellBox = this.numBox(aint[0] + GRID_DX[2], aint[1], GRID_BW[2], prettyNum(GridConfig.cell));
+      this.cellZBox = this.numBox(aint[0] + GRID_DX[3], aint[1], GRID_BW[3], prettyNum(GridConfig.cellZ));
+      this.addRenderableWidget(this.x0Box);
+      this.addRenderableWidget(this.z0Box);
+      this.addRenderableWidget(this.cellBox);
+      this.addRenderableWidget(this.cellZBox);
       int[] aint1 = this.fishKeyRect();
-      this.fishKeyBox = new EditBox(this.font, aint1[0] + 4, aint1[1] + (aint1[3] - 8) / 2 - 2, Math.max(40, aint1[2] - 8), 12, Component.empty());
+      this.fishKeyBox = new EditBox(this.font, aint1[0] + 4, aint1[1] + (aint1[3] - 8) / 2, Math.max(40, aint1[2] - 8), 12, Component.empty());
       this.fishKeyBox.setBordered(false);
       this.fishKeyBox.setMaxLength(96);
       this.fishKeyBox.setHint(Component.literal("вставь ключ: Ctrl+V"));
@@ -285,7 +313,7 @@ public class NavScreen extends Screen {
    }
 
    private EditBox numBox(int x, int y, int w, String value) {
-      EditBox editbox = new NumberBox(this.font, x, y - 2, w, 16);
+      EditBox editbox = new NumberBox(this.font, x, y + 2, w, 12);
       editbox.setBordered(false);
       editbox.setMaxLength(12);
       editbox.setTextColor(-1647420);
@@ -1349,19 +1377,55 @@ public class NavScreen extends Screen {
             j1 += 22;
          }
 
-         String s1 = MapData.norm(this.activeBox() == null ? "" : this.activeBox().getValue());
-         if (flag1 && (!this.typedSince || s1.isEmpty())) {
-            j1 = this.drawPlaceTiles(g, mx, my, i, j1, k);
-            g.text(this.font, "корпус", i + i1, j1, -10857144, false);
+         if (this.placesOpen()) {
+            this.drawPlaces(g, mx, my, i, j1, k, j + l - i1 - j1);
          } else {
             this.drawRows(g, mx, my, i, j1, k, l - (j1 - j) - i1, 15);
          }
       }
    }
 
-   private int drawPlaceTiles(GuiGraphicsExtractor g, int mx, int my, int x, int y, int w) {
+   /** В поле «куда» ещё ничего не введено: вместо строк поиска — метки и значки мест. */
+   private boolean placesOpen() {
+      return "to".equals(this.open) && (!this.typedSince || this.toBox == null || MapData.norm(this.toBox.getValue()).isEmpty());
+   }
+
+   /** Метки и места прокручиваются колесом, в нижней строке — название того, что под курсором. */
+   private void drawPlaces(GuiGraphicsExtractor g, int mx, int my, int x, int y, int w, int h) {
       int i = Ui.inner();
+      int j = Math.max(16, h - 13);
       String[] astring = new String[]{null};
+      int k = y - this.tileScroll;
+      int l = 0;
+      this.zoneClip = new int[]{y, y + j};
+      g.enableScissor(x + 16, y, x + w - 16, y + j);
+
+      try {
+         l = this.drawPlaceTiles(g, mx, my, x, k, w, astring) - k;
+      } finally {
+         g.disableScissor();
+         this.zoneClip = null;
+      }
+
+      this.tileOver = Math.max(0, l - j);
+      this.tileScroll = Math.max(0, Math.min(this.tileOver, this.tileScroll));
+      this.scrollBar(g, x + w - i + 2, y, j, j, l, this.tileScroll);
+      String s = astring[0] != null ? astring[0] : "или впиши корпус в поле сверху";
+      g.text(this.font, Ui.fit(this.font, s, w - i * 2), x + i, y + h - 9, astring[0] != null ? -1647420 : -10857144, false);
+   }
+
+   /** Полоса прокрутки: видно shown из total, прокручено на at. */
+   private void scrollBar(GuiGraphicsExtractor g, int x, int y, int h, int shown, int total, int at) {
+      if (total > shown) {
+         int i = Math.max(12, h * shown / total);
+         int j = y + (int)Math.round((h - i) * ((double)at / (total - shown)));
+         g.fill(x, y, x + 2, y + h, -14801618);
+         g.fill(x, j, x + 2, j + i, -2057678);
+      }
+   }
+
+   private int drawPlaceTiles(GuiGraphicsExtractor g, int mx, int my, int x, int y, int w, String[] astring) {
+      int i = Ui.inner();
       y = this.drawPinSection(g, mx, my, x, y, w, astring);
       Ui.caps(g, this.font, "места", x + i, y, -7699600, 1);
       y += 13;
@@ -1396,15 +1460,7 @@ public class NavScreen extends Screen {
          }
       }
 
-      int j2 = (j + i1 - 1) / i1;
-      y += j2 * (k + l) + 6;
-      int k2 = w - i * 2;
-      if (astring[0] != null) {
-         g.text(this.font, Ui.fit(this.font, astring[0], k2), x + i, y, -1647420, false);
-         y += 12;
-      }
-
-      return y;
+      return y + (j + i1 - 1) / i1 * (k + l);
    }
 
    private int drawPinSection(GuiGraphicsExtractor g, int mx, int my, int x, int y, int w, String[] hover) {
@@ -1514,14 +1570,6 @@ public class NavScreen extends Screen {
       }
    }
 
-   private EditBox activeBox() {
-      if ("from".equals(this.open)) {
-         return this.fromBox;
-      } else {
-         return "to".equals(this.open) ? this.toBox : null;
-      }
-   }
-
    private void drawSettings(GuiGraphicsExtractor g, int mx, int my) {
       g.fill(0, 0, this.width, this.height, -1341847799);
       int[] aint = this.modalRect();
@@ -1536,9 +1584,9 @@ public class NavScreen extends Screen {
       Ui.caps(g, this.font, "параметры", i + i1 + 8, j + i1, -2057678, 1);
       this.btn(g, mx, my, "set.close", "закрыть", i + k - i1 - 64, j + i1, 64, 17, false, -2057678);
       Ui.hLine(g, i + i1, j + i1 + 20, k - i1 * 2, Ui.alpha(-11909832, 0.9F));
-      int j1 = j + i1 + 28;
-      Ui.caps(g, this.font, "куда не ходим", i + i1, j1, -7699600, 1);
-      j1 += 12;
+      int[] aint3 = this.setsLay();
+      int j1 = aint3[SET_AVOID];
+      Ui.caps(g, this.font, "куда не ходим", i + i1, j1 - 12, -7699600, 1);
       int k1 = (k - i1 * 2 - 6) / 2;
 
       for (int l1 = 0; l1 < 4; l1++) {
@@ -1552,13 +1600,12 @@ public class NavScreen extends Screen {
          g.text(this.font, Style.avoidLabel(l1, k2), i2 + 8, j2 + 5, Ui.plateInk(k2 != 0, flag, i3), false);
       }
 
-      j1 += 44;
+      j1 = aint3[SET_ELEV];
       boolean flag2 = this.zone(mx, my, "elev", i + i1, j1, k - i1 * 2, 18, 0);
       Ui.plate(g, i + i1, j1, k - i1 * 2, 18, flag2, NavApp.elevMode != 0, -2057678);
       g.text(this.font, NavApp.elevLabel(), i + i1 + 8, j1 + 5, NavApp.elevMode == 0 ? -7699600 : -2057678, false);
-      j1 += 26;
-      Ui.caps(g, this.font, "звук", i + i1, j1, -7699600, 1);
-      j1 += 12;
+      j1 = aint3[SET_SOUND];
+      Ui.caps(g, this.font, "звук", i + i1, j1 - 12, -7699600, 1);
       int i4 = (k - i1 * 2 - 12) / 3;
       this.btn(g, mx, my, "set.sfx", GridConfig.sfxOn ? "звук вкл" : "звук выкл", i + i1, j1, i4, 18, GridConfig.sfxOn, -2057678);
       this.btn(g, mx, my, "set.sfxvol", "громкость " + Math.round(GridConfig.sfxVol * 100.0F) + "%", i + i1 + 6 + i4, j1, i4, 18, false, -2057678);
@@ -1575,9 +1622,7 @@ public class NavScreen extends Screen {
          GridConfig.ttsOn,
          -9790904
       );
-      j1 += 26;
-      Ui.caps(g, this.font, "озвучка: ключ fish.audio", i + i1, j1, -7699600, 1);
-      j1 += 12;
+      Ui.caps(g, this.font, "озвучка: ключ fish.audio", i + i1, aint3[SET_KEY] - 12, -7699600, 1);
       int[] aint2 = this.fishKeyRect();
       Ui.well(g, aint2[0], aint2[1], aint2[2], aint2[3], this.fishKeyBox != null && this.fishKeyBox.isFocused());
       this.zone(mx, my, "set.fishkey", aint2[0], aint2[1], aint2[2], aint2[3], 0);
@@ -1586,9 +1631,8 @@ public class NavScreen extends Screen {
       this.btn(g, mx, my, "set.fishtest", "проверка", j4 + 56, aint2[1], 64, 16, FishAlice.hasKey(), -9790904);
       String s = FishAlice.hasKey() ? "ключ есть · " + Voice.get().label() : "ключа нет — голос молчит. Нажми «сайт», создай ключ и вставь его сюда";
       g.text(this.font, Ui.fit(this.font, s, k - i1 * 2), i + i1, aint2[1] + 18, -7699600, false);
-      j1 = aint2[1] + 32;
-      Ui.caps(g, this.font, "плашка и мини-карта", i + i1, j1, -7699600, 1);
-      j1 += 12;
+      j1 = aint3[SET_HUD];
+      Ui.caps(g, this.font, "плашка и мини-карта", i + i1, j1 - 12, -7699600, 1);
       int k4 = k - i1 * 2 - 12;
       int l4 = k4 * 2 / 5;
       int j3 = (k4 - l4) / 2;
@@ -1620,14 +1664,18 @@ public class NavScreen extends Screen {
    private void drawBans(GuiGraphicsExtractor g, int mx, int my) {
       int i = 16;
       List<Detour.Item> list = Detour.items();
-      int j = Math.max(1, Math.min(12, list.size()));
       int k = 320;
       String s = this.banKeep ? "Обход навсегда: останется и после перезахода в игру." : "Обход только для этого маршрута: пропадёт, когда снимешь цель.";
       String s1 = "Кнопки внизу убирают из пути текущий этаж, весь корпус или один проход — эту лестницу, лифт или дверь.";
       List<String> list1 = new ArrayList<>(Help.wrap(this.font, s, k - i * 2));
       list1.addAll(Help.wrap(this.font, s1, k - i * 2));
       int l = list1.size() * 10;
-      int i1 = i * 2 + 14 + 16 + 4 + l + 8 + j * 13 + 8 + 16;
+      int i5 = i * 2 + 14 + 16 + 4 + l + 8 + 8 + 16;
+      int j5 = (this.height - 44 - this.topH() - 8 - i5) / 13;
+      int j = Math.max(1, Math.min(Math.min(12, j5), list.size()));
+      this.banOver = Math.max(0, list.size() - j);
+      this.banScroll = Math.max(0, Math.min(this.banOver, this.banScroll));
+      int i1 = i5 + j * 13;
       int j1 = this.viewL();
       int k1 = this.height - 44 - i1 - 4;
       if (k1 < this.topH() + 4) {
@@ -1668,15 +1716,17 @@ public class NavScreen extends Screen {
          g.text(this.font, "список пуст: ничего не обходим", j1 + i, l3 + 2, -10857144, false);
       } else {
          for (int i4 = 0; i4 < j; i4++) {
-            Detour.Item detour$item = list.get(i4);
+            Detour.Item detour$item = list.get(i4 + this.banScroll);
             int j3 = l3 + i4 * 13;
-            boolean flag2 = this.zone(mx, my, "ban.drop", j1 + i, j3, k - i * 2, 12, i4);
+            boolean flag2 = this.zone(mx, my, "ban.drop", j1 + i, j3, k - i * 2, 12, i4 + this.banScroll);
             String s4 = detour$item.keep() ? "●" : "·";
             int k3 = flag2 ? -1647420 : (detour$item.keep() ? -5092814 : -7699600);
             g.text(this.font, s4, j1 + i, j3, k3, false);
             Ui.full(g, this.font, detour$item.label(), j1 + i + 8, j3, k - i * 2 - 18, 9, k3);
             g.text(this.font, "×", j1 + k - i - 8, j3, flag2 ? -5092814 : -10857144, false);
          }
+
+         this.scrollBar(g, j1 + k - i, l3, j * 13 - 3, j, list.size(), this.banScroll);
       }
 
       int j4 = k1 + i1 - i - 16;
@@ -2120,6 +2170,11 @@ public class NavScreen extends Screen {
       return fallback;
    }
 
+   /** Нажимаемые зоны последнего кадра с этим началом id, {x, y, w, h}: для проверки в настоящем клиенте. */
+   List<int[]> spots(String id) {
+      return this.hots.stream().filter(h -> h.id().startsWith(id)).map(h -> new int[]{h.x(), h.y(), h.w(), h.h()}).toList();
+   }
+
    private int[] tourCardSpot() {
       MapData.Block mapdata$block = this.inspectId >= 0 ? MapData.byId(this.inspectId) : null;
       if (mapdata$block != null) {
@@ -2435,6 +2490,15 @@ public class NavScreen extends Screen {
    }
 
    private boolean zone(int mx, int my, String id, int x, int y, int w, int h, int data) {
+      if (this.zoneClip != null) {
+         int i = Math.max(y, this.zoneClip[0]);
+         h = Math.min(y + h, this.zoneClip[1]) - i;
+         y = i;
+         if (h <= 0) {
+            return false;
+         }
+      }
+
       this.hots.add(new NavScreen.Hot(id, x, y, w, h, data));
       boolean flag = Ui.hit(mx, my, x, y, w, h);
       if (flag) {
@@ -3113,12 +3177,11 @@ public class NavScreen extends Screen {
 
    private int[] fishKeyRect() {
       int[] aint = this.modalRect();
-      int[] aint1 = this.setsLay();
-      int i = aint1[0];
+      int i = Ui.inner();
       int j = 52;
       int k = 64;
       int l = aint[2] - i * 2 - j - k - 8;
-      return new int[]{aint[0] + i, aint1[5], Math.max(72, l), 16};
+      return new int[]{aint[0] + i, this.setsLay()[SET_KEY], Math.max(72, l), 16};
    }
 
    private void commitFishKey() {
@@ -3253,6 +3316,22 @@ public class NavScreen extends Screen {
             int i1 = Math.max(1, Math.min(list1.size(), Math.max(8, (this.viewB() - this.viewT() - 56) / 16)));
             this.lookScroll = Math.max(0, Math.min(Math.max(0, list1.size() - i1), this.lookScroll - i));
             Sfx.scroll(i);
+            return true;
+         }
+
+         if (s.startsWith("ban.")) {
+            this.banScroll = Math.max(0, Math.min(this.banOver, this.banScroll - i));
+            Sfx.scroll(i);
+            return true;
+         }
+
+         if (this.placesOpen() && ("palette".equals(s) || "place".equals(s) || "pin".equals(s) || s.startsWith("pin."))) {
+            int j1 = Math.max(0, Math.min(this.tileOver, this.tileScroll - i * 24));
+            if (j1 != this.tileScroll) {
+               this.tileScroll = j1;
+               Sfx.scroll(i);
+            }
+
             return true;
          }
 
@@ -3975,6 +4054,7 @@ public class NavScreen extends Screen {
    private void openList(String which) {
       this.open = which;
       this.listScroll = 0;
+      this.tileScroll = 0;
       this.typedSince = false;
       this.rebuildRows(which);
    }
@@ -4410,7 +4490,7 @@ public class NavScreen extends Screen {
    }
 
    private static int yName(int[] r, int in) {
-      return r[1] + in + 40;
+      return r[1] + in + 42;
    }
 
    private static String strip(String s) {

@@ -76,12 +76,10 @@ public final class NavClientTest implements FabricClientGameTest {
          ctx.waitForScreen(NavScreen.class);
          ctx.waitTicks(30);
          ctx.takeScreenshot("5-pve");
-         ctx.getInput().setCursorPos(1463, 148);
-         ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+         NavScaleTest.click(ctx, "btn.legend", 0);
          ctx.waitTicks(10);
          ctx.takeScreenshot("6-help");
-         ctx.getInput().setCursorPos(287, 480);
-         ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+         NavScaleTest.click(ctx, "help.topic", 6);
          ctx.waitTicks(5);
          ctx.getInput().setCursorPos(900, 450);
          for (int i = 0; i < 40; i++) {
