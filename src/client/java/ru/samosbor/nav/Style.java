@@ -80,7 +80,7 @@ public final class Style {
    static {
       PLACE_RU.put("hospital", "больница");
       PLACE_RU.put("theatre", "театр");
-      PLACE_RU.put("party", "вечеринка");
+      PLACE_RU.put("party", "партийка");
       PLACE_RU.put("gym", "спортзал");
       PLACE_RU.put("laundry", "прачечная");
       PLACE_RU.put("postal", "почта");
@@ -99,7 +99,7 @@ public final class Style {
       PLACE_RU.put("liquidator", "ликвидатор");
       PLACE_RU.put("repairman", "ремонтник");
       PLACE_RU.put("cleaner", "уборщик");
-      PLACE_RU.put("plumber", "цех");
+      PLACE_RU.put("plumber", "сантехник");
       PLACE_ICON.put("hospital", "+");
       PLACE_ICON.put("theatre", "Т");
       PLACE_ICON.put("party", "*");

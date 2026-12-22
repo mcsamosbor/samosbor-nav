@@ -146,7 +146,7 @@ final class AliceNav {
 
    static String spokenDest() {
       if ("place".equals(NavApp.destKind)) {
-         String s = Style.PLACE_RU.getOrDefault(NavApp.destType, NavApp.destType);
+         String s = ShopBook.placeName(NavApp.destType);
          return NavApp.current != null ? s + " в " + speakBlock(NavApp.current.destName) + ", этаж " + speakFloor(NavApp.current.destFloor) : s;
       } else if ("blockType".equals(NavApp.destKind)) {
          return "любой " + Style.TYPE_RU.getOrDefault(NavApp.destType, NavApp.destType);

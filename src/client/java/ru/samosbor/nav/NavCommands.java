@@ -95,6 +95,19 @@ public final class NavCommands {
                   }));
                }
                dispatcher.register(world);
+               dispatcher.register(ClientCommands.literal("sbscan").executes(ctx -> {
+                  msg(WorldScan.now());
+                  return 1;
+               }).then(ClientCommands.literal("auto").executes(ctx -> {
+                  msg(WorldScan.toggleSave());
+                  return 1;
+               })).then(ClientCommands.literal("shop").executes(ctx -> {
+                  msg(ShopDump.arm());
+                  return 1;
+               })).then(ClientCommands.literal("status").executes(ctx -> {
+                  msg(WorldScan.status());
+                  return 1;
+               })));
                dispatcher.register(ClientCommands.literal("sbatlas").executes(ctx -> atlasList()));
                dispatcher.register(
                   ClientCommands.literal("sblink")

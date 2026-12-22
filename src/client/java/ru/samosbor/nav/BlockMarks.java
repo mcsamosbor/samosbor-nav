@@ -119,7 +119,7 @@ public final class BlockMarks {
       try {
          String s = "";
          if ("place".equals(NavApp.destKind) && (NavApp.destId < 0 || NavApp.destId == b.id)) {
-            s = NavApp.destType;
+            s = ShopBook.is(NavApp.destType) ? "shop" : NavApp.destType;
          }
 
          SiteBlock.draw(g, font, b, r, layer, you, dest, next, hud, s, slotOverride);

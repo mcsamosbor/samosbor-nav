@@ -87,6 +87,9 @@ public final class HelpArt {
                case "avoid":
                   toggle(g, font, x, y, w, h, "можно", "обходить");
                   break;
+               case "slime":
+                  toggle(g, font, x, y, w, h, "можно", "обходить");
+                  break;
                case "grid":
                   gridFig(g, font, x, y, w, h);
                   break;

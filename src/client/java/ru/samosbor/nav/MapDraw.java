@@ -1129,7 +1129,7 @@ public final class MapDraw {
                MapDraw.Visit mapdraw$visit = worldVisit(mapdata$block, act.fromFloor, act.toFloor);
                mapdraw$visit.via = viaOf(act.sub);
                mapdraw$visit.flightPos = act.fromPos != null ? act.fromPos : "";
-               return Geom.toWorld(Geom.flight(mapdata$block, pickFlightPos(mapdraw$visit)));
+               return Geom.toWorld(Geom.landing(mapdata$block, pickFlightPos(mapdraw$visit)));
             }
          } catch (RuntimeException runtimeexception) {
             return null;

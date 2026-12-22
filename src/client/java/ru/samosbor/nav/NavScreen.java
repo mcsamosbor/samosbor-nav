@@ -121,6 +121,10 @@ public class NavScreen extends Screen {
    private static final int[] GRID_BW = new int[]{60, 60, 56, 56};
    private static final String[] GRID_CAP = new String[]{"сдвиг x", "сдвиг z", "клетка x", "клетка z"};
    private boolean crashed;
+   /** Товары торгоматов в поиске. */
+   private static final int SHOP_COL = -8399958;
+   /** Фиолетовый, как слизь. */
+   private static final int SLIME_COL = -5208629;
    private static final int SET_AVOID = 0;
    private static final int SET_ELEV = 1;
    private static final int SET_SOUND = 2;
@@ -260,6 +264,8 @@ public class NavScreen extends Screen {
       this.toBox.setTextColor(-1647420);
       this.toBox.setTextColorUneditable(-7699600);
       this.toBox.setValue(NavApp.destKind.isEmpty() ? "" : strip(NavApp.destLabel()));
+      // Длинное название товара читают с начала.
+      this.toBox.moveCursorToStart(false);
       this.toBox.setResponder(s -> {
          if (!this.mute) {
             Sfx.type();
@@ -1601,9 +1607,12 @@ public class NavScreen extends Screen {
       }
 
       j1 = aint3[SET_ELEV];
-      boolean flag2 = this.zone(mx, my, "elev", i + i1, j1, k - i1 * 2, 18, 0);
-      Ui.plate(g, i + i1, j1, k - i1 * 2, 18, flag2, NavApp.elevMode != 0, -2057678);
+      boolean flag2 = this.zone(mx, my, "elev", i + i1, j1, k1, 18, 0);
+      Ui.plate(g, i + i1, j1, k1, 18, flag2, NavApp.elevMode != 0, -2057678);
       g.text(this.font, NavApp.elevLabel(), i + i1 + 8, j1 + 5, NavApp.elevMode == 0 ? -7699600 : -2057678, false);
+      boolean flag3 = this.zone(mx, my, "slime", i + i1 + k1 + 6, j1, k1, 18, 0);
+      Ui.plate(g, i + i1 + k1 + 6, j1, k1, 18, flag3, GridConfig.slimeAvoid, SLIME_COL);
+      g.text(this.font, Slime.label(GridConfig.slimeAvoid), i + i1 + k1 + 14, j1 + 5, Ui.plateInk(GridConfig.slimeAvoid, flag3, SLIME_COL), false);
       j1 = aint3[SET_SOUND];
       Ui.caps(g, this.font, "звук", i + i1, j1 - 12, -7699600, 1);
       int i4 = (k - i1 * 2 - 12) / 3;
@@ -3014,6 +3023,11 @@ public class NavScreen extends Screen {
                NavApp.recompute();
                Sfx.toggle(NavApp.elevMode != 0);
                return true;
+            case "slime":
+               NavApp.toggleSlime();
+               NavApp.recompute();
+               Sfx.toggle(GridConfig.slimeAvoid);
+               return true;
             case "set.sfx":
                GridConfig.toggleSfx();
                Sfx.toggle(GridConfig.sfxOn);
@@ -4107,6 +4121,13 @@ public class NavScreen extends Screen {
                }
             }
 
+            for (ShopList.Item item : ShopBook.search(s)) {
+               this.rows.add(new NavScreen.Row(item.name(), ShopBook.hint(item), SHOP_COL, () -> {
+                  NavApp.setDestPlace(ShopBook.type(item));
+                  this.setTo(item.name());
+               }));
+            }
+
             for (String s4 : List.of("residential", "destroyed", "infected", "frozen", "mushroom")) {
                String s5 = "любой " + Style.TYPE_RU.get(s4);
                if (MapData.norm(s5).contains(s) || MapData.norm(Style.TYPE_RU.get(s4)).contains(s)) {
@@ -4167,6 +4188,7 @@ public class NavScreen extends Screen {
       if (this.toBox != null) {
          this.mute = true;
          this.toBox.setValue(s);
+         this.toBox.moveCursorToStart(false);
          this.mute = false;
       }
    }

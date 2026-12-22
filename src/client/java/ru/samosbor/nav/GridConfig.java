@@ -67,9 +67,15 @@ public final class GridConfig {
    public static boolean crtOn = true;
    public static int[] zoneAvoid = defAvoid();
    public static int elevMode = 1;
+   /** Обходить чёрную и фиолетовую слизь, см. {@link Slime}. */
+   public static boolean slimeAvoid = false;
    /** Карты сервера: те же id, что в src/types/map.ts на сайте. */
    public static final List<String> MAP_IDS = List.of("main", "pve");
    public static String mapId = "main";
+   /** Проверка этажей и автоснимки, см. {@link WorldScan}. */
+   public static boolean scanAuto = true;
+   /** Сохранять снимок каждого этажа на диск. Нужно только для отладки распознавания: /sbscan auto. */
+   public static boolean scanSave;
    /** Миры, карту которых игрок указал сам: хеш сида → id карты, см. {@link WorldDetect}. */
    public static final Map<String, String> worlds = new HashMap<>();
    public static final String[] CORNERS = new String[]{"верх слева", "верх справа", "низ справа", "низ слева"};
@@ -124,6 +130,8 @@ public final class GridConfig {
          mapId = s1;
          readGrids(jsonobject);
          readWorlds(jsonobject);
+         scanAuto = NavIo.flag(jsonobject, "scanAuto", true);
+         scanSave = NavIo.flag(jsonobject, "scanSave", false);
          mapOn = NavIo.flag(jsonobject, "mapOn", true);
          mapCorner = Math.floorMod(NavIo.integer(jsonobject, "mapCorner", 2), 4);
          mapWin = readMapWin(jsonobject);
@@ -140,6 +148,7 @@ public final class GridConfig {
          sfxVol = clamp01(NavIo.real(jsonobject, "sfxVol", 0.8F));
          crtOn = NavIo.flag(jsonobject, "crtOn", true);
          elevMode = Math.max(0, Math.min(2, NavIo.integer(jsonobject, "elev", 1)));
+         slimeAvoid = NavIo.flag(jsonobject, "slimeAvoid", false);
          readAvoid(jsonobject);
          seenMtime = mtime(path);
          if (flag) {
@@ -183,7 +192,10 @@ public final class GridConfig {
       jsonobject.addProperty("sfxVol", sfxVol);
       jsonobject.addProperty("crtOn", crtOn);
       jsonobject.addProperty("elev", elevMode);
+      jsonobject.addProperty("slimeAvoid", slimeAvoid);
       jsonobject.addProperty("mapId", mapId);
+      jsonobject.addProperty("scanAuto", scanAuto);
+      jsonobject.addProperty("scanSave", scanSave);
       JsonObject jsonobject1 = new JsonObject();
       worlds.forEach(jsonobject1::addProperty);
       jsonobject.add("worlds", jsonobject1);

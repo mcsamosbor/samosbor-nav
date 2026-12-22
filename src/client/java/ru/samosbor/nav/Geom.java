@@ -193,6 +193,19 @@ public final class Geom {
       }
    }
 
+   /**
+    * Площадка перед ступенями: куда вести игрока. {@link #flight} — место значка на карте, в мире там стена между
+    * лестницей и соседней квартирой.
+    */
+   public static double[] landing(MapData.Block b, String pos) {
+      if (pos == null || b.middleOnly || !pos.startsWith("left") && !pos.startsWith("right")) {
+         return flight(b, pos);
+      }
+
+      double[] p = FloorRead.turn(b.direction == null ? "up" : b.direction, pos.startsWith("left") ? 4.5 : 61.5, 10.5);
+      return new double[]{x0(b) + p[0] / 33.0, y0(b) + p[1] / 33.0};
+   }
+
    public static int[] flightCell(String dir, boolean left) {
       return switch (dir == null ? "up" : dir) {
          case "right" -> left ? new int[]{1, 0} : new int[]{1, 3};

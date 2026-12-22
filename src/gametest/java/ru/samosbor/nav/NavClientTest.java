@@ -39,6 +39,12 @@ public final class NavClientTest implements FabricClientGameTest {
             }
          }
 
+         scans(ctx, world, from);
+
+         realFloors(ctx, world);
+         shop(ctx, world);
+         edits(ctx, world);
+
          int slot = from.minSlot();
          tp(ctx, world, from, slot);
          MapData.Block to = ctx.computeOnClient(mc -> longestRoute(from, slot));
@@ -164,6 +170,398 @@ public final class NavClientTest implements FabricClientGameTest {
 
    private static int destId(ClientGameTestContext ctx) {
       return ctx.computeOnClient(mc -> NavApp.destId);
+   }
+
+   /** Настоящие этажи: NAV_SCANS — снимки через «;». Восстанавливаем их в мире и смотрим подсказки глазами игрока. */
+   private static void realFloors(ClientGameTestContext ctx, TestSingleplayerContext world) {
+      String files = System.getenv("NAV_SCANS");
+      if (files == null || files.isBlank()) {
+         return;
+      }
+
+      ctx.runOnClient(mc -> cartographer(true));
+      int n = 0;
+      for (String file : files.split(";")) {
+         JsonObject scan;
+         try (var in = new java.io.InputStreamReader(new java.util.zip.GZIPInputStream(Files.newInputStream(Path.of(file))), java.nio.charset.StandardCharsets.UTF_8)) {
+            scan = com.google.gson.JsonParser.parseReader(in).getAsJsonObject();
+         } catch (IOException e) {
+            throw new UncheckedIOException(e);
+         }
+
+         JsonArray player = scan.getAsJsonArray("player");
+         String at = player.get(0).getAsDouble() + " " + player.get(1).getAsDouble() + " " + player.get(2).getAsDouble();
+         world.getServer().runCommand("tp @a " + at);
+         ctx.waitTicks(60);
+         world.getServer().runOnServer(server -> place(server.overworld(), scan));
+         ctx.waitTicks(120);
+         world.getServer().runCommand("tp @a " + at);
+         JsonObject place = scan.getAsJsonObject("place");
+         String title = place.get("name").getAsString() + " эт. " + place.get("floor").getAsString();
+         ctx.waitFor(mc -> FloorWatch.shown().size() > 1 && FloorWatch.shown().getFirst().equals(title) && !FloorWatch.shown().get(1).startsWith("смотрю"), 400);
+         ctx.waitTicks(70);
+         log("подсказки: " + ctx.computeOnClient(mc -> FloorWatch.shown().toString()));
+         ctx.runOnClient(mc -> {
+            WorldScan.Area area = WorldScan.area(mc);
+            FloorRead.Result r = FloorRead.read(WorldScan.grid(mc.level, area), area.block().direction, (int)Math.round(WorldGuess.xMinD(area.block())), (int)Math.round(WorldGuess.zMinD(area.block())), area.y() + 1, WorldScan.readSigns(mc.level, area));
+            for (MapData.Flight f : area.block().flights) {
+               // Заваленная лестница: у ступеней стоять негде.
+               if (!("left_flight".equals(f.pos) ? r.leftFree() : r.rightFree())) {
+                  continue;
+               }
+               double[] aim = Geom.toWorld(Geom.landing(area.block(), f.pos));
+               var foot = net.minecraft.core.BlockPos.containing(aim[0], area.y() + 1, aim[1]);
+               boolean free = mc.level.getBlockState(foot).getCollisionShape(mc.level, foot).isEmpty() || mc.level.getBlockState(foot.above()).getCollisionShape(mc.level, foot.above()).isEmpty();
+               if (!free || !mc.level.getBlockState(foot.above(1)).getCollisionShape(mc.level, foot.above(1)).isEmpty()) {
+                  throw new AssertionError("Метка лестницы в стене: " + area.title() + " " + f.pos + " " + foot);
+               }
+            }
+            log("метки лестниц на месте: " + area.title());
+         });
+         ctx.takeScreenshot("9-real-" + ++n);
+         log("чтение этажа, мс: " + ctx.computeOnClient(mc -> {
+            WorldScan.Area area = WorldScan.area(mc);
+            long start = System.nanoTime();
+            for (int i = 0; i < 20; i++) {
+               FloorRead.read(WorldScan.grid(mc.level, area), area.block().direction, (int)Math.round(WorldGuess.xMinD(area.block())), (int)Math.round(WorldGuess.zMinD(area.block())), area.y() + 1, WorldScan.readSigns(mc.level, area));
+            }
+            return (System.nanoTime() - start) / 20 / 1000 / 1000.0;
+         }));
+      }
+      log(ctx.computeOnClient(mc -> WorldScan.status()));
+      ctx.runOnClient(mc -> cartographer(false));
+   }
+
+   /** Меню записывается один раз, без вещей игрока. */
+   private static void shop(ClientGameTestContext ctx, TestSingleplayerContext world) {
+      ctx.runOnClient(mc -> ShopDump.arm());
+      world.getServer().runOnServer(server -> {
+         var player = server.getPlayerList().getPlayers().getFirst();
+         player.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND));
+         var box = new net.minecraft.world.SimpleContainer(27);
+         var item = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PAPER, 3);
+         item.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Батарейка"));
+         item.set(net.minecraft.core.component.DataComponents.LORE, new net.minecraft.world.item.component.ItemLore(java.util.List.of(net.minecraft.network.chat.Component.literal("Цена: 1 талон"))));
+         box.setItem(11, item);
+         player.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inventory, p) -> net.minecraft.world.inventory.ChestMenu.threeRows(id, inventory, box), net.minecraft.network.chat.Component.literal("Торгомат")));
+      });
+      ctx.waitTicks(60);
+      ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+      ctx.waitFor(mc -> mc.gui.screen() == null);
+      try (var files = Files.list(WorldScan.dir().resolve("main"))) {
+         var list = files.filter(p -> p.getFileName().toString().startsWith("shop_")).toList();
+         String text = list.size() == 1 ? Files.readString(list.getFirst()) : "";
+         if (!text.contains("Батарейка") || !text.contains("Цена: 1 талон") || !text.contains("\"count\": 3") || text.contains("diamond")) {
+            throw new AssertionError("Меню записалось неверно: " + list + text);
+         }
+         log("меню торгомата записано");
+      } catch (IOException e) {
+         throw new UncheckedIOException(e);
+      }
+
+      // Автомагазин сервера — меню торговли: при автоскане записывается само, один раз за открытие.
+      ctx.runOnClient(mc -> cartographer(true));
+      ctx.waitTicks(25);
+      world.getServer().runOnServer(server -> {
+         var player = server.getPlayerList().getPlayers().getFirst();
+         var goods = new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.PAPER, 2);
+         goods.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Сахар рязанский"));
+         var offers = new net.minecraft.world.item.trading.MerchantOffers();
+         offers.add(new net.minecraft.world.item.trading.MerchantOffer(new net.minecraft.world.item.trading.ItemCost(net.minecraft.world.item.Items.GOLD_NUGGET, 5), goods, 7, 1, 0.0F));
+         var merchant = new net.minecraft.world.entity.npc.ClientSideMerchant(player);
+         merchant.overrideOffers(offers);
+         merchant.openTradingScreen(player, net.minecraft.network.chat.Component.literal("Автомагазин 5-го уровня"), 5);
+      });
+      ctx.waitTicks(130);
+      ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+      ctx.waitFor(mc -> mc.gui.screen() == null);
+      ctx.runOnClient(mc -> cartographer(false));
+      try (var files = Files.list(WorldScan.dir().resolve("main"))) {
+         var list = files.filter(p -> p.getFileName().toString().startsWith("shop_")).sorted().toList();
+         String text = list.size() == 2 ? Files.readString(list.getLast()) : "";
+         if (!text.contains("Сахар рязанский") || !text.contains("gold_nugget") || !text.contains("\"count\": 5") || !text.contains("\"max_uses\": 7") || text.contains("diamond")) {
+            throw new AssertionError("Сделки записались неверно: " + list + text);
+         }
+         log("меню автомагазина записано");
+      } catch (IOException e) {
+         throw new UncheckedIOException(e);
+      }
+   }
+
+   /** Вход, отправка и отмена на локальной копии базы: NAV_API — её адрес, NAV_SCAN_DIR — папка снимков игрока. */
+   private static void edits(ClientGameTestContext ctx, TestSingleplayerContext world) {
+      String api = System.getenv("NAV_API");
+      if (api == null || api.isBlank()) {
+         return;
+      }
+
+      Path from = Path.of(System.getenv("NAV_SCAN_DIR"));
+      ctx.runOnClient(mc -> {
+         try (var files = Files.walk(from)) {
+            for (Path p : files.filter(p -> p.toString().endsWith(".json.gz") || p.getFileName().toString().startsWith("shop_")).toList()) {
+               Path to = WorldScan.dir().resolve(from.relativize(p).toString());
+               Files.createDirectories(to.getParent());
+               Files.copy(p, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+         } catch (IOException e) {
+            throw new UncheckedIOException(e);
+         }
+
+         Account.api = api;
+         // Вместо браузера: так же идём по перенаправлению на адрес мода.
+         Account.browser = uri -> Thread.ofVirtual().start(() -> {
+            try (var http = java.net.http.HttpClient.newBuilder().followRedirects(java.net.http.HttpClient.Redirect.ALWAYS).build()) {
+               http.send(java.net.http.HttpRequest.newBuilder(uri).build(), java.net.http.HttpResponse.BodyHandlers.ofString());
+            } catch (IOException | InterruptedException e) {
+               throw new IllegalStateException(e);
+            }
+         });
+      });
+      for (String map : new String[]{"main", "pve"}) {
+         ctx.runOnClient(mc -> GridConfig.setWorld(map));
+         ctx.waitFor(mc -> MapData.ready && !MapData.BLOCKS.isEmpty(), 1200);
+         int version = ctx.computeOnClient(mc -> MapData.version());
+         ctx.runOnClient(mc -> MapData.refresh());
+         ctx.waitTicks(60);
+         ctx.getInput().pressKey(InputConstants.KEY_J);
+         ctx.waitForScreen(FixScreen.class);
+         ctx.waitTicks(60);
+         if ("main".equals(map)) {
+            ctx.takeScreenshot("a-fixes-out");
+            press(ctx, "Войти через Discord");
+            ctx.waitFor(mc -> Account.state() == Account.State.IN, 400);
+            log("вход: " + ctx.computeOnClient(mc -> Account.status()));
+         }
+         ctx.waitTicks(5);
+         ctx.takeScreenshot("a-fixes-" + map);
+         int sent = 0;
+         for (int round = 1; round <= 5; round++) {
+            String button = ctx.computeOnClient(mc -> button(mc, "Отправить").getMessage().getString());
+            if (button.equals("Отправить 0")) {
+               break;
+            }
+            press(ctx, "Отправить");
+            ctx.waitTicks(2);
+            press(ctx, "Точно");
+            ctx.waitFor(mc -> !FixScreen.busy(), 1200);
+            ctx.waitTicks(60);
+            sent++;
+            log(map + " раунд " + round + ": " + button + " → " + ctx.computeOnClient(mc -> FixScreen.status()));
+         }
+         ctx.takeScreenshot("a-fixes-" + map + "-sent");
+         dump(api, map + "-sent");
+         for (int i = 0; i < 60 && !ctx.computeOnClient(mc -> FixScreen.status()).equals("отменять нечего"); i++) {
+            press(ctx, "Отменить");
+            ctx.waitFor(mc -> !FixScreen.busy(), 1200);
+            ctx.waitTicks(5);
+            if (ctx.computeOnClient(mc -> FixScreen.status()).startsWith("не отменилось")) {
+               throw new AssertionError(ctx.computeOnClient(mc -> FixScreen.status()));
+            }
+         }
+         dump(api, map + "-undone");
+         log(map + ": отправок " + sent + ", после отмены: " + ctx.computeOnClient(mc -> FixScreen.status()));
+         ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+         ctx.waitFor(mc -> mc.gui.screen() == null);
+         if ("pve".equals(map)) {
+            buy(ctx);
+            mark(ctx, world);
+         }
+      }
+      ctx.runOnClient(mc -> GridConfig.setWorld("main"));
+      ctx.waitFor(mc -> MapData.ready && !MapData.BLOCKS.isEmpty(), 1200);
+   }
+
+   /** Отметка места на этаже под ногами, её снятие и сообщение о новом виде места. */
+   private static void mark(ClientGameTestContext ctx, TestSingleplayerContext world) {
+      MapData.Block b = ctx.computeOnClient(mc -> MapData.BLOCKS.stream().filter(x -> x.name.equals("УК-5")).findFirst().orElseThrow());
+      tp(ctx, world, b, -8);
+      ctx.waitTicks(10);
+      ctx.getInput().pressKey(InputConstants.KEY_J);
+      ctx.waitForScreen(FixScreen.class);
+      ctx.waitTicks(5);
+      press(ctx, "Отметить место");
+      ctx.waitForScreen(PlaceScreen.class);
+      ctx.waitTicks(5);
+      press(ctx, "уборщик");
+      ctx.waitFor(mc -> !PlaceScreen.busy() && here("cleaner"), 400);
+      ctx.waitTicks(5);
+      ctx.takeScreenshot("c-places");
+      log("место: " + ctx.computeOnClient(mc -> PlaceScreen.status()));
+      press(ctx, "[x] уборщик");
+      ctx.waitTicks(3);
+      press(ctx, "Убрать?");
+      ctx.waitFor(mc -> !PlaceScreen.busy() && !here("cleaner"), 400);
+      log("место: " + ctx.computeOnClient(mc -> PlaceScreen.status()));
+      ctx.runOnClient(mc -> ((net.minecraft.client.gui.components.EditBox)mc.gui.screen().children().stream().filter(c -> c instanceof net.minecraft.client.gui.components.EditBox).findFirst().orElseThrow()).setValue("зал с колоннами"));
+      ctx.waitTicks(3);
+      press(ctx, "Сообщить");
+      ctx.waitFor(mc -> !PlaceScreen.busy(), 400);
+      String said = ctx.computeOnClient(mc -> PlaceScreen.status());
+      if (!said.startsWith("комментарий")) {
+         throw new AssertionError("Новое место: " + said);
+      }
+      log("новое место: " + said);
+      press(ctx, "Назад");
+      ctx.waitForScreen(FixScreen.class);
+      ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+      ctx.waitFor(mc -> mc.gui.screen() == null);
+   }
+
+   private static boolean here(String type) {
+      MapData.Block b = MapData.BLOCKS.stream().filter(x -> x.name.equals("УК-5")).findFirst().orElseThrow();
+      return b.places.stream().anyMatch(p -> p.type.equals(type) && b.placeOnSlot(p, -8));
+   }
+
+   /** Поиск предмета и путь к торгомату: записанному и угаданному. */
+   private static void buy(ClientGameTestContext ctx) {
+      ctx.runOnClient(mc -> ShopBook.fetch());
+      ctx.waitTicks(40);
+      for (String word : new String[]{"вата", "кусачек", "калаш", "еда"}) {
+         String found = ctx.computeOnClient(mc -> {
+            MapData.Block from = MapData.BLOCKS.stream().filter(b -> b.name.equals("УК-5")).findFirst().orElseThrow();
+            List<ShopList.Item> items = ShopBook.search(word);
+            if (items.isEmpty()) {
+               throw new AssertionError("Не нашлось: " + word);
+            }
+            NavApp.setFrom(from, -8);
+            NavApp.setDestPlace(ShopBook.type(items.getFirst()));
+            if (NavApp.current == null) {
+               throw new AssertionError("Нет пути к товару " + word + ": " + NavApp.status);
+            }
+            return items.getFirst().name() + " → " + NavApp.destLabel() + " | " + NavApp.status;
+         });
+         log("где купить «" + word + "»: " + found);
+      }
+      ctx.runOnClient(mc -> mc.gui.setScreen(new NavScreen()));
+      ctx.waitTicks(30);
+      ctx.takeScreenshot("b-shop-route");
+      ctx.runOnClient(mc -> {
+         mc.gui.setScreen(null);
+         NavApp.setFrom(MapData.BLOCKS.getFirst(), 0);
+      });
+      ctx.waitTicks(5);
+   }
+
+   private static void dump(String api, String name) {
+      try (var http = java.net.http.HttpClient.newHttpClient()) {
+         http.send(java.net.http.HttpRequest.newBuilder(java.net.URI.create(api + "/_dump")).build(), java.net.http.HttpResponse.BodyHandlers.ofFile(Path.of("dump-" + name + ".json")));
+      } catch (IOException | InterruptedException e) {
+         throw new IllegalStateException(e);
+      }
+   }
+
+   private static net.minecraft.client.gui.components.Button button(net.minecraft.client.Minecraft mc, String text) {
+      for (var child : mc.gui.screen().children()) {
+         if (child instanceof net.minecraft.client.gui.components.Button b && b.getMessage().getString().startsWith(text)) {
+            return b;
+         }
+      }
+      throw new AssertionError("Нет кнопки: " + text);
+   }
+
+   /** Настоящий клик мышью по кнопке: неактивная не сработает. */
+   private static void press(ClientGameTestContext ctx, String text) {
+      double[] at = ctx.computeOnClient(mc -> {
+         var b = button(mc, text);
+         double scale = (double)mc.getWindow().getScreenWidth() / mc.getWindow().getGuiScaledWidth();
+         return new double[]{(b.getX() + b.getWidth() / 2.0) * scale, (b.getY() + b.getHeight() / 2.0) * scale};
+      });
+      ctx.getInput().setCursorPos(at[0], at[1]);
+      ctx.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+      ctx.waitTicks(3);
+   }
+
+   private static void place(net.minecraft.server.level.ServerLevel level, JsonObject scan) {
+      JsonArray from = scan.getAsJsonArray("from");
+      JsonArray size = scan.getAsJsonArray("size");
+      JsonArray runs = scan.getAsJsonArray("runs");
+      JsonArray palette = scan.getAsJsonArray("palette");
+      var states = new net.minecraft.world.level.block.state.BlockState[palette.size()];
+      for (int i = 1; i < states.length; i++) {
+         // В стенах сервера лежит динамит рядом с редстоуном: здесь он бы взорвался.
+         String state = palette.get(i).getAsString().startsWith("minecraft:tnt") ? "minecraft:stone" : palette.get(i).getAsString();
+         try {
+            states[i] = net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(net.minecraft.core.registries.BuiltInRegistries.BLOCK, state, false).blockState();
+         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+            throw new AssertionError(state, e);
+         }
+      }
+
+      int dx = size.get(0).getAsInt();
+      int dz = size.get(2).getAsInt();
+      int at = 0;
+      var pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+      for (int i = 0; i < runs.size(); i += 2) {
+         for (int k = 0; k < runs.get(i + 1).getAsInt(); k++, at++) {
+            var state = states[runs.get(i).getAsInt()];
+            if (state != null) {
+               // 2 — отправить клиенту, 16 — не трогать соседей: иначе ковры и двери осыплются.
+               level.setBlock(pos.set(from.get(0).getAsInt() + at % dx, from.get(1).getAsInt() + at / (dx * dz), from.get(2).getAsInt() + at / dx % dz), state, 2 | 16);
+            }
+         }
+      }
+
+      for (var e : scan.getAsJsonArray("signs")) {
+         JsonArray p = e.getAsJsonObject().getAsJsonArray("pos");
+         JsonArray text = new JsonArray();
+         for (int i = 4; i < 8; i++) {
+            text.add(e.getAsJsonObject().getAsJsonArray("text").get(i));
+         }
+         level.getServer().getCommands().performPrefixedCommand(
+            level.getServer().createCommandSourceStack().withSuppressedOutput(),
+            "data merge block " + p.get(0).getAsInt() + " " + p.get(1).getAsInt() + " " + p.get(2).getAsInt() + " {front_text:{messages:" + text + "}}"
+         );
+      }
+   }
+
+   /** Снимок этажа: расставляем известное и оставляем файл, который проверяет tools/read-scan.mjs. */
+   private static void scans(ClientGameTestContext ctx, TestSingleplayerContext world, MapData.Block b) {
+      int x = (int)Math.floor(WorldGuess.xMinD(b)) + 5;
+      int z = (int)Math.floor(WorldGuess.zMinD(b)) + 5;
+      int slot = b.minSlot();
+      int y = GridConfig.y0 + (b.layer + slot - GridConfig.layer0) * GridConfig.floorH;
+      tp(ctx, world, b, slot);
+      for (String command : new String[]{
+         "setblock " + x + " " + y + " " + z + " minecraft:iron_door[facing=east,half=lower]",
+         "fill " + (x + 2) + " " + y + " " + z + " " + (x + 4) + " " + (y + 2) + " " + z + " minecraft:green_concrete",
+         "setblock " + (x + 6) + " " + y + " " + z + " minecraft:oak_sign{front_text:{messages:[\"Тест-1\",\"\",\"\",\"\"]}}",
+         "summon minecraft:text_display " + (x + 8) + " " + y + " " + z + " {text:\"А-84\"}",
+         "summon minecraft:item_display " + (x + 9) + " " + y + " " + z + " {item:{id:\"minecraft:paper\",count:1,components:{\"minecraft:item_model\":\"samosbor:board\"}}}",
+         "summon minecraft:cow " + (x + 10) + " " + y + " " + z
+      }) {
+         world.getServer().runCommand(command);
+      }
+      world.getServer().runOnServer(server -> {
+         var player = server.getPlayerList().getPlayers().getFirst();
+         player.getInventory().add(net.minecraft.world.item.MapItem.create(player.level(), x, z, (byte)0, true, false));
+      });
+      ctx.waitTicks(40);
+      log(ctx.computeOnClient(mc -> WorldScan.now()) + " · блоки от " + x + " " + y + " " + z);
+      ctx.waitTicks(20);
+      // Без роли редактора проверка молчит и ничего не пишет, даже если снимки включены.
+      log(ctx.computeOnClient(mc -> WorldScan.toggleSave()));
+      tp(ctx, world, b, slot + 1);
+      ctx.waitTicks(100);
+      if (ctx.computeOnClient(mc -> WorldScan.count() != 1 || !FloorWatch.shown().isEmpty())) {
+         throw new AssertionError("Проверка этажей работает без роли редактора");
+      }
+      ctx.runOnClient(mc -> cartographer(true));
+      ctx.waitFor(mc -> WorldScan.count() == 2, 400);
+      ctx.waitTicks(60);
+      if (ctx.computeOnClient(mc -> WorldScan.count()) != 2) {
+         throw new AssertionError("Автоснимок повторился на том же этаже");
+      }
+      ctx.takeScreenshot("0-scan");
+      ctx.runOnClient(mc -> {
+         WorldScan.toggleSave();
+         cartographer(false);
+      });
+      log(ctx.computeOnClient(mc -> WorldScan.status()));
+   }
+
+   private static void cartographer(boolean on) {
+      Account.open = on;
+      GridConfig.scanAuto = on || GridConfig.scanAuto;
    }
 
    private static void tp(ClientGameTestContext ctx, TestSingleplayerContext world, MapData.Block b, int slot) {

@@ -460,6 +460,11 @@ public final class MapData {
       ensure(null);
    }
 
+   /** Перечитать карту с сайта, не сбрасывая показанную. */
+   public static void refresh() {
+      startFetch(true);
+   }
+
    private static synchronized void startFetch(boolean force) {
       if (!fetching) {
          long i = System.currentTimeMillis();
@@ -717,7 +722,7 @@ public final class MapData {
    }
 
    private static HttpRequest pageReq(String path, int from, int to) {
-      return HttpRequest.newBuilder(URI.create("https://ywjyqxjowzaxnqipktfj.supabase.co" + path))
+      return HttpRequest.newBuilder(URI.create(Account.api + path))
          .timeout(Duration.ofSeconds(15L))
          .header("apikey", "sb_publishable_rLlqUor9OeTy_EkqFUBZhQ_rb5ON9aY")
          .header("Authorization", "Bearer sb_publishable_rLlqUor9OeTy_EkqFUBZhQ_rb5ON9aY")
@@ -729,7 +734,7 @@ public final class MapData {
          .build();
    }
 
-   private static void commit(List<MapData.Block> blocks, List<MapData.Link> links) {
+   static void commit(List<MapData.Block> blocks, List<MapData.Link> links) {
       BLOCKS.clear();
       BLOCKS.addAll(blocks);
       LINKS.clear();
@@ -1188,6 +1193,17 @@ public final class MapData {
          } else {
             return floor >= i && floor <= j ? floor : Math.min(j, Math.max(i, floor));
          }
+      }
+
+      /** Пролёт с этим названием — обычная лестница, не лифт и не шахта. */
+      public boolean stairs(String pos) {
+         for (MapData.Flight mapdata$flight : this.flights) {
+            if (mapdata$flight.pos.equals(pos)) {
+               return !mapdata$flight.elevator() && !mapdata$flight.shaft();
+            }
+         }
+
+         return false;
       }
 
       public boolean flightBlocked(int floor, String pos) {

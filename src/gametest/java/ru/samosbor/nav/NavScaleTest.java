@@ -57,7 +57,7 @@ public final class NavScaleTest implements FabricClientGameTest {
 
       click(ctx, "btn.settings", 0);
       ctx.waitTicks(5);
-      for (String id : List.of("set.", "avoid", "elev")) {
+      for (String id : List.of("set.", "avoid", "elev", "slime")) {
          inside(ctx, id, name + " настройки");
       }
       ctx.takeScreenshot("scale-" + name + "-2-settings");

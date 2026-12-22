@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.resources.language.I18n;
 
 @Environment(EnvType.CLIENT)
 public final class NavHud {
@@ -152,7 +153,7 @@ public final class NavHud {
       if (ZoneEditor.on) {
          return "правишь сетку корпусов";
       } else {
-         return RouteFollow.waitingReroute() ? "ты сошёл с маршрута" : null;
+         return RouteFollow.waitingReroute() ? "ты сошёл с маршрута" : (Slime.ahead() ? I18n.get("samosbor-nav.slime.ahead") : null);
       }
    }
 

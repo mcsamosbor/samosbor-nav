@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
@@ -12,10 +13,15 @@ import java.util.Map.Entry;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
 
 @Environment(EnvType.CLIENT)
 public final class Pathfinder {
+   /** Дольше этого обход слизи не ищем: берём лучшее из найденного, чтобы игра не подвисала. */
+   private static final long SLIME_MS = 150L;
    private static boolean ignoreDetours;
+   private static boolean ignoreSlime;
+   private static final List<String> DOORS = List.of("up_left", "up_right", "right", "down_right", "down_left", "left");
 
    private Pathfinder() {
    }
@@ -64,7 +70,27 @@ public final class Pathfinder {
          }
       }
 
-      Pathfinder.Solve pathfinder$solve = solve(map, s);
+      boolean dodge = GridConfig.slimeAvoid && !ignoreSlime;
+      Set<Integer> weighed = new HashSet<>();
+      long deadline = System.currentTimeMillis() + SLIME_MS;
+
+      List<Pathfinder.Packed> list;
+      do {
+         list = collect(solve(map, s), destKind, destId, destType, destFloor, avoid);
+      } while (dodge && weighSlime(map, list, weighed, fromId, fromFloor) && System.currentTimeMillis() < deadline);
+
+      if (GridConfig.slimeAvoid) {
+         for (Pathfinder.Packed pathfinder$packed : list) {
+            pathfinder$packed.markSlime(fromId, fromFloor);
+         }
+      }
+
+      return list;
+   }
+
+   private static List<Pathfinder.Packed> collect(
+      Pathfinder.Solve pathfinder$solve, String destKind, int destId, String destType, Integer destFloor, int[] avoid
+   ) {
       List<Pathfinder.Packed> list = new ArrayList<>();
       if (!"block".equals(destKind) && !"pin".equals(destKind)) {
          Set<String> set = new HashSet<>();
@@ -72,9 +98,8 @@ public final class Pathfinder {
          for (MapData.Block mapdata$block2 : MapData.BLOCKS) {
             if ("place".equals(destKind)) {
                if (!mapdata$block2.hazardous()) {
-                  for (MapData.Place mapdata$place : mapdata$block2.places) {
-                     if (mapdata$place.type != null && mapdata$place.type.equals(destType) && (destId < 0 || mapdata$block2.id == destId)) {
-                        int l1 = mapdata$block2.placeSlot(mapdata$place.floor);
+                  for (int l1 : ShopBook.slots(mapdata$block2, destType)) {
+                     if (destId < 0 || mapdata$block2.id == destId) {
                         if ((destFloor == null || l1 == destFloor) && !mapdata$block2.flooded(l1) && set.add(mapdata$block2.id + ":" + l1)) {
                            Pathfinder.Packed pathfinder$packed1 = pack(
                               pathfinder$solve, mapdata$block2.id + ":" + l1, mapdata$block2, mapdata$block2.displayFloor(l1), avoid
@@ -258,6 +283,89 @@ public final class Pathfinder {
       }
 
       return map1;
+   }
+
+   /** Путь без обхода слизи: запасной вариант, когда обход слишком длинный. */
+   public static List<Pathfinder.Packed> findThroughSlime(
+      int fromId, int fromFloor, String destKind, int destId, String destType, Integer destFloor, int[] avoid, int elevMode
+   ) {
+      ignoreSlime = true;
+
+      try {
+         return find(fromId, fromFloor, destKind, destId, destType, destFloor, avoid, elevMode);
+      } finally {
+         ignoreSlime = false;
+      }
+   }
+
+   /**
+    * Добавляет к рёбрам цену слизи в корпусах, через которые прошли найденные пути. Остальные корпуса не трогает: читать
+    * их клетки дорого, а без надбавки они и так дешевле. Вернёт true, если цены изменились и путь надо искать заново.
+    */
+   private static boolean weighSlime(Map<String, List<Pathfinder.Edge>> adj, List<Pathfinder.Packed> found, Set<Integer> seen, int startId, int startFloor) {
+      boolean changed = false;
+
+      for (Pathfinder.Packed packed : found) {
+         for (String k : packed.nodes) {
+            MapData.Block block = MapData.byId(keyId(k));
+            if (block != null && seen.add(block.id)) {
+               for (int slot = block.minSlot(); slot <= block.maxSlot(); slot++) {
+                  changed |= weighSlime(adj, node(block.id, slot), startId, startFloor);
+
+                  for (MapData.Flight flight : block.flights) {
+                     changed |= weighSlime(adj, node(block.id, slot, flight.pos), startId, startFloor);
+                  }
+
+                  for (String pos : DOORS) {
+                     changed |= weighSlime(adj, doorNode(block.id, slot, pos), startId, startFloor);
+                  }
+               }
+            }
+         }
+      }
+
+      return changed;
+   }
+
+   private static boolean weighSlime(Map<String, List<Pathfinder.Edge>> adj, String k, int startId, int startFloor) {
+      List<Pathfinder.Edge> list = adj.get(k);
+      boolean changed = false;
+
+      for (int i = 0; list != null && i < list.size(); i++) {
+         Pathfinder.Edge edge = list.get(i);
+         int cost = Slime.cost(slimeSteps(k, edge.to, startId, startFloor));
+         if (cost > 0) {
+            list.set(i, new Pathfinder.Edge(edge.to, edge.w + cost, edge.kind, edge.via, edge.fromPos, edge.toPos));
+            changed = true;
+         }
+      }
+
+      return changed;
+   }
+
+   /** Сколько раз придётся наступить в слизь между соседними узлами пути. */
+   private static int slimeSteps(String a, String b, int startId, int startFloor) {
+      int id = keyId(a);
+      MapData.Block block = MapData.byId(id);
+      if (block == null || keyId(b) != id) {
+         return 0;
+      }
+
+      int floor = keyFloor(a);
+      String pos = spotOf(a);
+      if (floor != keyFloor(b)) {
+         return block.stairs(pos) ? Slime.climb(block, Math.min(floor, keyFloor(b)), pos) : 0;
+      }
+
+      String pos1 = spotOf(b);
+      return id == startId && floor == startFloor && (pos.isEmpty() || pos1.isEmpty())
+         ? Slime.fromPlayer(block, floor, pos.isEmpty() ? pos1 : pos)
+         : Slime.steps(block, floor, pos, pos1);
+   }
+
+   /** Название двери или пролёта из узла, пустое — середина этажа. */
+   private static String spotOf(String k) {
+      return k.substring(Math.min(k.length(), roomOf(k).length() + 1)).replace(":", "");
    }
 
    public static List<Pathfinder.Packed> probe(
@@ -519,7 +627,8 @@ public final class Pathfinder {
          if (i == 2) {
             return 1000000;
          } else {
-            return i == 1 ? Style.avoidCost(to.type) : 1;
+            // С надбавками за слизь опасный корпус должен остаться дороже любой слизи.
+            return i == 1 ? Style.avoidCost(to.type) * (GridConfig.slimeAvoid ? 10 : 1) : 1;
          }
       } else {
          return 1;
@@ -578,6 +687,7 @@ public final class Pathfinder {
       }
 
       Pathfinder.Packed pathfinder$packed = new Pathfinder.Packed();
+      pathfinder$packed.nodes = list;
       pathfinder$packed.cost = s.dist.get(goal);
       pathfinder$packed.hops = Math.max(0, list2.size() - 1);
       pathfinder$packed.destId = dest.id;
@@ -778,6 +888,50 @@ public final class Pathfinder {
       public int destId;
       public String violated = "";
       public String tag = "";
+      /** Узлы графа, по которым идёт путь. */
+      List<String> nodes = List.of();
+      /** Этажи «корпус:слот», на которых слизь не обойти. */
+      final Set<String> slime = new LinkedHashSet<>();
+
+      void markSlime(int startId, int startFloor) {
+         for (int i = 0; i + 1 < this.nodes.size(); i++) {
+            if (slimeSteps(this.nodes.get(i), this.nodes.get(i + 1), startId, startFloor) > 0) {
+               this.slime.add(roomOf(this.nodes.get(i)));
+            }
+         }
+      }
+
+      /** На отрезке после этого узла появилась слизь, о которой при построении пути не знали. */
+      boolean newSlime(int i) {
+         return i >= 0
+            && i + 1 < this.nodes.size()
+            && !this.slime.contains(roomOf(this.nodes.get(i)))
+            && slimeSteps(this.nodes.get(i), this.nodes.get(i + 1), -1, 0) > 0;
+      }
+
+      int lastNodeOn(int id, int floor) {
+         return this.nodes.stream().map(Pathfinder::roomOf).toList().lastIndexOf(node(id, floor));
+      }
+
+      /** Путь от выхода с этого этажа до цели. */
+      List<String> after(int id, int floor) {
+         return this.nodes.subList(Math.max(0, this.lastNodeOn(id, floor)), this.nodes.size());
+      }
+
+      /** Этажи «корпус:слот», через которые идёт путь. */
+      List<String> rooms() {
+         return this.nodes.stream().map(Pathfinder::roomOf).distinct().toList();
+      }
+
+      /** Где путь идёт по слизи: «А-47 эт. -4, Ч-69 эт. 2 и ещё 3». */
+      public String slimeText() {
+         List<String> list = this.slime.stream().limit(2L).map(k -> {
+            MapData.Block block = MapData.byId(keyId(k));
+            return block == null ? k : I18n.get("samosbor-nav.slime.floor", block.name, block.displayFloor(keyFloor(k)));
+         }).toList();
+         String s = String.join(", ", list);
+         return this.slime.size() > 2 ? I18n.get("samosbor-nav.slime.more", s, this.slime.size() - 2) : s;
+      }
    }
 
    @Environment(EnvType.CLIENT)

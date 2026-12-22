@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.network.chat.Component;
 
 @Environment(EnvType.CLIENT)
 public final class NavApp {
@@ -192,7 +195,7 @@ public final class NavApp {
 
       List<Pathfinder.Step> list = new ArrayList<>(p.steps);
       if ("place".equals(destKind) && !list.isEmpty()) {
-         String s = Style.PLACE_RU.getOrDefault(destType, destType);
+         String s = ShopBook.placeName(destType);
          Pathfinder.Step pathfinder$step = list.get(list.size() - 1);
          list.set(
             list.size() - 1,
@@ -218,17 +221,48 @@ public final class NavApp {
          pathfinder$packed.destId = p.destId;
          pathfinder$packed.violated = p.violated;
          pathfinder$packed.tag = p.tag;
+         pathfinder$packed.nodes = p.nodes;
+         pathfinder$packed.slime.addAll(p.slime);
          current = pathfinder$packed;
       }
 
       RouteState.set(list.stream().map(RouteState.Step::from).toList());
+      describe(p);
+   }
+
+   private static void describe(Pathfinder.Packed p) {
       status = p.links + " переходов · " + p.flights + " этажей · " + p.hops + " шагов";
       if (!p.tag.isEmpty()) {
          status = status + " · " + p.tag;
       }
 
+      if (ShopBook.is(destType) && !p.steps.isEmpty()) {
+         // Цена важнее длины пути: её и показываем первой.
+         status = ShopBook.note(destType, p.destId, p.steps.get(p.steps.size() - 1).toFloor) + " · " + status;
+      }
+
       if (!p.violated.isEmpty()) {
          status = status + " · через " + p.violated;
+      }
+
+      if (!p.slime.isEmpty()) {
+         status = status + " · " + I18n.get("samosbor-nav.slime.route", p.slimeText());
+      }
+   }
+
+   /** Впереди показалась слизь: если есть путь лучше, переходим на него, иначе только предупреждаем. */
+   static void dodgeSlime(WorldGuess.Hit hit) {
+      Pathfinder.Packed old = current;
+      keepPlaceDest();
+      List<Pathfinder.Packed> list = Pathfinder.find(hit.block.id, hit.localFloor, destKind, destId, destType, destFloor, avoid, elevMode);
+      // Запасной путь игрок выбрал сам, его не меняем.
+      if (altIndex == 0 && !list.isEmpty() && !list.get(0).after(hit.block.id, hit.localFloor).equals(old.after(hit.block.id, hit.localFloor))) {
+         setFrom(hit.block, hit.localFloor, true);
+         Sfx.reroute();
+         Minecraft.getInstance().player.sendOverlayMessage(Component.literal("§6навигатор §8· §7" + I18n.get("samosbor-nav.slime.reroute")));
+      } else {
+         old.markSlime(-1, 0);
+         describe(old);
       }
    }
 
@@ -249,18 +283,15 @@ public final class NavApp {
          int i = 0;
 
          for (MapData.Block mapdata$block1 : MapData.BLOCKS) {
-            for (MapData.Place mapdata$place : mapdata$block1.places) {
-               if (destType.equals(mapdata$place.type)) {
-                  j++;
-                  if (mapdata$block1.hazardous()) {
-                     i++;
-                  }
-               }
+            int n = ShopBook.slots(mapdata$block1, destType).size();
+            j += n;
+            if (mapdata$block1.hazardous()) {
+               i += n;
             }
          }
 
          if (j > 0 && i == j) {
-            String s = Style.PLACE_RU.getOrDefault(destType, destType);
+            String s = ShopBook.placeName(destType);
             return s + " — на карте только в опасных корпусах, там не работает";
          }
       }
@@ -372,6 +403,15 @@ public final class NavApp {
             merge(Pathfinder.find(fromId, fromFloor, destKind, destId, destType, destFloor, aint, elevMode), "всё опасное: обходить");
          }
 
+         if (GridConfig.slimeAvoid) {
+            for (Pathfinder.Packed pathfinder$packed : Pathfinder.findThroughSlime(fromId, fromFloor, destKind, destId, destType, destFloor, avoid, elevMode)) {
+               if (alts.stream().noneMatch(p -> p.nodes.equals(pathfinder$packed.nodes))) {
+                  pathfinder$packed.tag = Slime.label(false);
+                  alts.add(Math.min(alts.size(), 1), pathfinder$packed);
+               }
+            }
+         }
+
          if (alts.size() > 8) {
             alts.subList(8, alts.size()).clear();
          }
@@ -401,7 +441,7 @@ public final class NavApp {
 
    public static String destLabel() {
       if ("place".equals(destKind)) {
-         String s = Style.PLACE_RU.getOrDefault(destType, destType);
+         String s = ShopBook.placeName(destType);
          if (current != null) {
             return s + " · " + current.destName + " эт." + current.destFloor;
          }
@@ -434,6 +474,12 @@ public final class NavApp {
          avoid[i] = (avoid[i] + 1) % 3;
          persistPrefs();
       }
+   }
+
+   public static void toggleSlime() {
+      GridConfig.slimeAvoid = !GridConfig.slimeAvoid;
+      Slime.forget();
+      GridConfig.save();
    }
 
    public static void cycleElev() {

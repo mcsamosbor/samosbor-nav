@@ -31,6 +31,7 @@ public class SamosborNavClient implements ClientModInitializer {
    static KeyMapping cancel;
    static KeyMapping mapPos;
    static KeyMapping open;
+   static KeyMapping fixes;
    static KeyMapping zoomIn;
    static KeyMapping zoomOut;
    static KeyMapping voice;
@@ -106,6 +107,7 @@ public class SamosborNavClient implements ClientModInitializer {
       category = Category.register(Identifier.fromNamespaceAndPath("samosbor-nav", "main"));
       // Не O: в 26.x это ванильный список друзей. Имя сменено с .open, чтобы старая привязка O не подхватилась из options.txt.
       open = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.menu", Type.KEYBOARD, InputConstants.KEY_K, category));
+      fixes = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.fixes", Type.KEYBOARD, InputConstants.KEY_J, category));
       toggle = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.toggle", Type.KEYBOARD, InputConstants.KEY_MINUS, category));
       cancel = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.cancel", Type.KEYBOARD, InputConstants.KEY_BACKSLASH, category));
       mapPos = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.map", Type.KEYBOARD, InputConstants.KEY_APOSTROPHE, category));
@@ -116,16 +118,23 @@ public class SamosborNavClient implements ClientModInitializer {
       skipBlock = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.skip-block", Type.KEYBOARD, InputConstants.KEY_RBRACKET, category));
       skipStep = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.samosbor-nav.skip-step", Type.KEYBOARD, InputConstants.KEY_SEMICOLON, category));
       HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("samosbor-nav", "hud"), NavHud::render);
+      HudElementRegistry.attachElementBefore(VanillaHudElements.CHAT, Identifier.fromNamespaceAndPath("samosbor-nav", "floor-check"), FloorWatch::render);
       NavCommands.register();
       ClientPreAttackCallback.EVENT.register((client, player, clicks) -> ZoneEditor.onAttack(client, player, clicks));
       UseBlockCallback.EVENT
          .register((player, world, hand, hit) -> (InteractionResult)(world.isClientSide() && ZoneEditor.on ? InteractionResult.FAIL : InteractionResult.PASS));
       ClientTickEvents.END_CLIENT_TICK.register(client -> {
          WorldDetect.tick(client);
+         WorldScan.tick(client);
+         FloorWatch.tick(client);
+         MapWatch.tick(client);
+         ShopDump.tick(client);
+         ShopBook.tick(client);
          MapData.tick();
          NavIo.flushTell(client);
          if (client.player != null) {
             RouteFollow.tick(client);
+            Slime.tick(client);
             AliceNav.tick(client);
             NavApp.tickArrival();
             if (client.player.tickCount % 20 == 0) {
@@ -141,6 +150,12 @@ public class SamosborNavClient implements ClientModInitializer {
          while (open.consumeClick()) {
             if (client.gui.screen() == null) {
                client.gui.setScreen(new NavScreen());
+            }
+         }
+
+         while (fixes.consumeClick()) {
+            if (client.gui.screen() == null) {
+               client.gui.setScreen(new FixScreen());
             }
          }
 
