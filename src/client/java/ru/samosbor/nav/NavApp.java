@@ -220,6 +220,7 @@ public final class NavApp {
          pathfinder$packed.destFloor = p.destFloor;
          pathfinder$packed.destId = p.destId;
          pathfinder$packed.violated = p.violated;
+         pathfinder$packed.wall = p.wall;
          pathfinder$packed.tag = p.tag;
          pathfinder$packed.nodes = p.nodes;
          pathfinder$packed.slime.addAll(p.slime);
@@ -243,6 +244,10 @@ public final class NavApp {
 
       if (!p.violated.isEmpty()) {
          status = status + " · через " + p.violated;
+      }
+
+      if (p.wall) {
+         status = status + " · на карте путь перегорожен, другого нет";
       }
 
       if (!p.slime.isEmpty()) {

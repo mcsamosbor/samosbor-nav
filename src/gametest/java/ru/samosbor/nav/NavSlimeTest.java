@@ -18,6 +18,10 @@ public final class NavSlimeTest implements FabricClientGameTest {
 
    @Override
    public void runTest(ClientGameTestContext ctx) {
+      if (NavClientTest.skip("slime")) {
+         return;
+      }
+
       ctx.getInput().resizeWindow(1600, 900);
       try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
          int distance = ctx.computeOnClient(mc -> mc.options.renderDistance().get());

@@ -17,9 +17,27 @@ import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 
 /** Прогон мода в настоящем клиенте на живой карте (нужен интернет, база только читается). */
 public final class NavClientTest implements FabricClientGameTest {
+   /** NAV_ONLY=slime, scale или hall — прогнать только эту часть. */
+   static boolean skip(String part) {
+      String only = System.getenv("NAV_ONLY");
+      return only != null && !only.isBlank() && !only.equals(part);
+   }
+
    @Override
    public void runTest(ClientGameTestContext ctx) {
       ctx.getInput().resizeWindow(1600, 900);
+      if (skip("")) {
+         if (!skip("hall")) {
+            try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
+               ctx.waitFor(mc -> MapData.ready && !MapData.BLOCKS.isEmpty(), 1200);
+               world.getServer().runCommand("gamemode spectator @a");
+               hallStairs(ctx, world);
+            }
+         }
+
+         return;
+      }
+
       if (!WorldDetect.KNOWN.values().containsAll(GridConfig.MAP_IDS) || !GridConfig.MAP_IDS.containsAll(WorldDetect.KNOWN.values())) {
          throw new AssertionError("Список миров не совпадает со списком карт");
       }
@@ -44,6 +62,7 @@ public final class NavClientTest implements FabricClientGameTest {
          realFloors(ctx, world);
          shop(ctx, world);
          edits(ctx, world);
+         hallStairs(ctx, world);
 
          int slot = from.minSlot();
          tp(ctx, world, from, slot);
@@ -570,6 +589,117 @@ public final class NavClientTest implements FabricClientGameTest {
       int y = GridConfig.y0 + (b.layer + slot - GridConfig.layer0) * GridConfig.floorH + 2;
       world.getServer().runCommand("tp @a " + x + " " + y + " " + z);
       ctx.waitFor(mc -> mc.player != null && Math.abs(mc.player.getX() - x) < 0.5 && Math.abs(mc.player.getY() - y) < 0.5, 200);
+   }
+
+   /** Лестница посреди коридора: на живой карте их пока нет, поэтому отмечаем сами и оставляем в корпусе по одному выходу на половину. */
+   private static void hallStairs(ClientGameTestContext ctx, TestSingleplayerContext world) {
+      // Карта могла только что смениться: ждём ответа сети, иначе он сотрёт наши отметки.
+      ctx.runOnClient(mc -> MapData.refresh());
+      ctx.waitTicks(100);
+      MapData.Link[] ends = new MapData.Link[2];
+      MapData.Block b = ctx.computeOnClient(mc -> {
+         for (MapData.Block x : MapData.BLOCKS) {
+            for (int s = x.minSlot(); s < x.maxSlot() && x.flights.size() == 2; s++) {
+               ends[0] = door(x, s, "left");
+               ends[1] = door(x, s + 1, "right");
+               if (ends[0] != null && ends[1] != null) {
+                  return x;
+               }
+            }
+         }
+
+         throw new AssertionError("Нет корпуса с выходами в разных половинах соседних этажей");
+      });
+      int slot = ends[0].fromId == b.id ? ends[0].fromFloor : ends[0].toFloor;
+      ctx.runOnClient(mc -> {
+         b.fences.clear();
+         b.fences.put(slot, "stairs_right");
+         for (int s = b.minSlot(); s <= b.maxSlot(); s++) {
+            b.flightStatus.put(s, new java.util.HashMap<>(java.util.Map.of("left_flight", "blocked", "right_flight", "blocked")));
+         }
+         MapData.LINKS.removeIf(l -> (l.fromId == b.id || l.toId == b.id) && l != ends[0] && l != ends[1]);
+         NavApp.clearRoute();
+      });
+      boolean out = ends[1].fromId == b.id;
+      MapData.Block to = MapData.byId(out ? ends[1].toId : ends[1].fromId);
+      along(ctx, world, b, slot, 10.5);
+      ctx.runOnClient(mc -> {
+         NavApp.setFrom(b, slot, true);
+         NavApp.setDestBlock(to, out ? ends[1].toFloor : ends[1].fromFloor);
+      });
+      ctx.waitTicks(40);
+      expect(ctx, "путь построен", mc -> NavApp.current != null);
+      log("лестница посреди коридора: " + b.name + " эт. " + b.displayFloor(slot) + " " + b.direction + " → " + to.name + ": " + ctx.computeOnClient(mc -> NavApp.current.steps.stream().map(s -> s.title).toList().toString()));
+      expect(ctx, "отметки на месте", mc -> MapData.byId(b.id) == b);
+      expect(ctx, "путь идёт по ней", mc -> !NavApp.current.wall && MapData.HALL.equals(RouteState.action().fromPos));
+      expect(ctx, "сначала к нижней ступени", mc -> Math.abs(aim(mc, b) - 25.5) < 1.0);
+      ctx.takeScreenshot("d-hall-foot");
+      ctx.getInput().pressKey(InputConstants.KEY_K);
+      ctx.waitForScreen(NavScreen.class);
+      ctx.waitTicks(30);
+      ctx.takeScreenshot("d-hall-map");
+      ctx.getInput().pressKey(InputConstants.KEY_ESCAPE);
+      ctx.waitFor(mc -> mc.gui.screen() == null);
+      along(ctx, world, b, slot, 27.5);
+      expect(ctx, "со ступеней — к верхней", mc -> Math.abs(aim(mc, b) - 35.5) < 1.0);
+      along(ctx, world, b, slot + 1, 44.5);
+      ctx.waitTicks(40);
+      expect(ctx, "поднялся — дальше к выходу", mc -> RouteState.action().fromFloor == slot + 1 && !MapData.HALL.equals(RouteState.action().fromPos));
+      ctx.takeScreenshot("d-hall-top");
+      along(ctx, world, b, slot, 50.5);
+      ctx.waitTicks(80);
+      expect(ctx, "за лестницей пути нет, об этом сказано", mc -> NavApp.current != null && NavApp.current.wall && NavApp.status.contains("перегорожен"));
+      along(ctx, world, b, slot, 10.5);
+      ctx.runOnClient(mc -> NavApp.setFrom(b, slot, true));
+      ctx.waitTicks(20);
+      expect(ctx, "вернулся — путь снова честный", mc -> !NavApp.current.wall);
+      ctx.runOnClient(mc -> {
+         NavApp.clearRoute();
+         GridConfig.setWorld("pve");
+      });
+      ctx.waitFor(mc -> MapData.ready && !MapData.BLOCKS.isEmpty(), 1200);
+      ctx.runOnClient(mc -> GridConfig.setWorld("main"));
+      ctx.waitFor(mc -> MapData.ready && !MapData.BLOCKS.isEmpty(), 1200);
+   }
+
+   private static String where(net.minecraft.client.Minecraft mc) {
+      WorldGuess.Hit hit = WorldGuess.guess(mc.player.getX(), mc.player.getY(), mc.player.getZ());
+      return (hit == null ? "корпус не узнан" : hit.block.name + " слот " + hit.localFloor + " " + hit.block.fences + " половина " + Pathfinder.playerHalf(hit.block, hit.localFloor))
+         + " у " + mc.player.position() + ", откуда " + NavApp.fromId + ":" + NavApp.fromFloor + ", куда " + NavApp.destKind + " " + NavApp.destId + ":" + NavApp.destFloor + ", карта " + GridConfig.summary() + " | ";
+   }
+
+   private static MapData.Link door(MapData.Block b, int slot, String half) {
+      return MapData.LINKS.stream()
+         .filter(l -> l.fromId == b.id && l.fromFloor == slot && l.fromPos.contains(half) && dry(l.toId, l.toFloor) || l.toId == b.id && l.toFloor == slot && l.toPos.contains(half) && dry(l.fromId, l.fromFloor))
+         .filter(l -> !b.flooded(slot))
+         .findFirst()
+         .orElse(null);
+   }
+
+   private static boolean dry(int id, int slot) {
+      return MapData.byId(id) != null && !MapData.byId(id).flooded(slot);
+   }
+
+   private static double aim(net.minecraft.client.Minecraft mc, MapData.Block b) {
+      double[] p = MapDraw.worldAim(RouteState.action(), mc.player.getX(), mc.player.getZ());
+      return Geom.alongHall(b, p[0], p[1]);
+   }
+
+   private static void along(ClientGameTestContext ctx, TestSingleplayerContext world, MapData.Block b, int slot, double u) {
+      double[] p = FloorRead.turn(b.direction, u, 16.5);
+      double x = WorldGuess.xMinD(b) + p[0];
+      double z = WorldGuess.zMinD(b) + p[1];
+      int y = GridConfig.y0 + (b.layer + slot - GridConfig.layer0) * GridConfig.floorH;
+      world.getServer().runCommand("tp @a " + x + " " + y + " " + z);
+      ctx.waitFor(mc -> Math.abs(mc.player.getX() - x) < 0.5 && Math.abs(mc.player.getY() - y) < 0.5 && Math.abs(mc.player.getZ() - z) < 0.5, 200);
+   }
+
+   private static void expect(ClientGameTestContext ctx, String what, java.util.function.Predicate<net.minecraft.client.Minecraft> ok) {
+      if (!ctx.computeOnClient(ok::test)) {
+         throw new AssertionError(what + ": нет. " + ctx.computeOnClient(mc -> where(mc) + NavApp.status + " | " + (RouteState.action() == null ? "" : RouteState.action().title)));
+      }
+
+      log(what);
    }
 
    private static void check(ClientGameTestContext ctx, TestSingleplayerContext world, MapData.Block b, int slot) {

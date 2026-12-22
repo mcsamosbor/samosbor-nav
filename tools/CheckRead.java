@@ -27,7 +27,7 @@ public class CheckRead {
          boolean pve = "pve".equals(o.get("map").getAsString());
          int x0 = (pve ? 17 : -16) + Integer.parseInt(b[0]) * 33, z0 = (pve ? 17 : -16) - (Integer.parseInt(b[1]) + 1) * 33;
          var r = FloorRead.read(new FloorRead.Grid(from.get(0).getAsInt(), from.get(1).getAsInt(), from.get(2).getAsInt(), dx, dy, dz, cells), b[2], x0, z0, from.get(1).getAsInt() + 1, signs);
-         out.println(place.get("name").getAsString() + " " + place.get("floor").getAsString() + " " + r.exits().values().toString().toLowerCase().replace("wall", "closed") + " L" + r.leftFree() + " R" + r.rightFree() + (r.special() ? " special" : "") + " | " + (r.turned() ? "ПОВЁРНУТ" : "лестн " + (r.leftStairs() ? "L" : "") + (r.rightStairs() ? "R" : "")) + (r.posts().isEmpty() ? "" : " ПОСТЫ " + r.posts()) + (r.ramp() == 0 ? "" : " ЛЕСТНИЦА ПОСРЕДИ " + r.ramp()) + " | лифт " + (r.leftLift() ? "L" : "") + (r.rightLift() ? "R" : "") + " табл " + r.signFloor() + " " + r.signName());
+         out.println(place.get("name").getAsString() + " " + place.get("floor").getAsString() + " " + r.exits().values().toString().toLowerCase().replace("wall", "closed") + " L" + r.leftFree() + " R" + r.rightFree() + (r.special() ? " special" : "") + " | " + (r.turned() ? "ПОВЁРНУТ" : "лестн " + (r.leftStairs() ? "L" : "") + (r.rightStairs() ? "R" : "")) + (r.posts().isEmpty() ? "" : " ПОСТЫ " + r.posts()) + " коридор " + r.hall() + " | лифт " + (r.leftLift() ? "L" : "") + (r.rightLift() ? "R" : "") + " табл " + r.signFloor() + " " + r.signName());
       }
    }
 }

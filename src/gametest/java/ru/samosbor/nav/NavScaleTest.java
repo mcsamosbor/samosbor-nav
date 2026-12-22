@@ -14,6 +14,10 @@ public final class NavScaleTest implements FabricClientGameTest {
 
    @Override
    public void runTest(ClientGameTestContext ctx) {
+      if (NavClientTest.skip("scale")) {
+         return;
+      }
+
       try (TestSingleplayerContext world = ctx.worldBuilder().create()) {
          ctx.waitFor(mc -> MapData.ready && !MapData.BLOCKS.isEmpty(), 1200);
          ctx.runOnClient(mc -> mc.options.guiScale().set(0));

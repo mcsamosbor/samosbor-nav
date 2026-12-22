@@ -215,7 +215,7 @@ public final class NavHud {
             String s1 = mapdata$block != null ? mapdata$block.displayFloor(s.toFloor) : String.valueOf(s.toFloor);
             return "в лифт, жми этаж " + s1;
          } else {
-            return "шахта".equals(sx) ? "в шахту, по скобам" : "на лестницу";
+            return "шахта".equals(sx) ? "в шахту, по скобам" : MapData.HALL.equals(s.fromPos) ? "посреди коридора" : "на лестницу";
          }
       }
    }

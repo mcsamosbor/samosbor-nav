@@ -463,6 +463,10 @@ public final class Detour {
    }
 
    private static String flightName(MapData.Block b, String pos) {
+      if (MapData.HALL.equals(pos)) {
+         return "лестница посреди коридора";
+      }
+
       if (b != null) {
          for (MapData.Flight mapdata$flight : b.flights) {
             if (mapdata$flight.pos.equals(pos)) {

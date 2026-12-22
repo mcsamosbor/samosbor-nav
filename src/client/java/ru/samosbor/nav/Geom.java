@@ -185,6 +185,8 @@ public final class Geom {
    public static double[] flight(MapData.Block b, String pos) {
       if (b == null) {
          return new double[]{0.0, 0.0};
+      } else if (MapData.HALL.equals(pos)) {
+         return center(b);
       } else if (pos != null && !pos.isEmpty() && !pos.startsWith("middle") && !b.middleOnly) {
          int[] aint = flightCell(b.direction, pos.startsWith("left"));
          return new double[]{x0(b) + aint[0] * 0.5 + 0.25, y0(b) + aint[1] * 0.5 + 0.25};
@@ -204,6 +206,27 @@ public final class Geom {
 
       double[] p = FloorRead.turn(b.direction == null ? "up" : b.direction, pos.startsWith("left") ? 4.5 : 61.5, 10.5);
       return new double[]{x0(b) + p[0] / 33.0, y0(b) + p[1] / 33.0};
+   }
+
+   /** Край лестницы посреди коридора: перед первой ступенью или за последней, уже этажом выше. */
+   static double[] hallEdge(MapData.Block b, String side, boolean top) {
+      double u = "left".equals(side) ? (top ? 30.5 : 40.5) : top ? 35.5 : 25.5;
+      double[] p = FloorRead.turn(b.direction == null ? "up" : b.direction, u, 16.5);
+      return new double[]{x0(b) + p[0] / 33.0, y0(b) + p[1] / 33.0};
+   }
+
+   /** Где вдоль коридора эта точка мира: 0 — левый торец, 66 — правый, как в {@link FloorRead}. */
+   static double alongHall(MapData.Block b, double x, double z) {
+      return inBlock(b, x, z)[0];
+   }
+
+   /** Где поперёк корпуса: лестницы до 12, коридор от 14 до 18, как в {@link FloorRead}. */
+   static double acrossHall(MapData.Block b, double x, double z) {
+      return inBlock(b, x, z)[1];
+   }
+
+   private static double[] inBlock(MapData.Block b, double x, double z) {
+      return FloorRead.back(b.direction == null ? "up" : b.direction, x - WorldGuess.xMinD(b), z - WorldGuess.zMinD(b));
    }
 
    public static int[] flightCell(String dir, boolean left) {

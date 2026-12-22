@@ -44,6 +44,11 @@ public final class RouteFollow {
                      i = stayOnClimb(worldguess$hit);
                   }
 
+                  if (i >= 0 && NavApp.current != null && !NavApp.current.wall && Pathfinder.behindWall(RouteState.action(), worldguess$hit)) {
+                     // Корпус и этаж верные, но до нужной двери отсюда не дойти: между ними перегородка.
+                     i = -1;
+                  }
+
                   if (i >= 0) {
                      offTicks = 0;
                      int j = lastIdx;

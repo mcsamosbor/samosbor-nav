@@ -25,6 +25,8 @@ public final class FloorRead {
    /** Берёзовая калитка: три в ряд через один блок стоят только у поста ремонтников (5 этажей из 5, больше нигде). */
    public static final byte GATE = 32;
    public static final byte STEP = 64;
+   /** Решётка: сквозь неё видно, но пройти можно только там, где прутьев нет. */
+   public static final byte BARS = -128;
    /** Посты, которые мод узнаёт уверенно, названия те же, что в базе карты. Об остальных он молчит. */
    static final List<String> POSTS = List.of("liquidator", "repairman");
    /** Выходы в системе координат корпуса, названия те же, что в базе карты. */
@@ -41,6 +43,10 @@ public final class FloorRead {
    private static final int HALL_MIN = 26;
    /** Сколько ступеней подряд — уже лестница на этаж, а не возвышение. */
    private static final int RAMP = 7;
+   /** Коридор поперёк: пять клеток в ширину. Перегородка стоит ровно посередине корпуса. */
+   private static final int HALL_FROM = 14;
+   private static final int HALL_TO = 18;
+   private static final int CENTER = 33;
 
    static {
       EXITS.put("up_left", new double[]{16.5, 0.0});
@@ -62,6 +68,42 @@ public final class FloorRead {
       WALL
    }
 
+   /** Что стоит посреди коридора. Бывает только что-то одно, поэтому на карте это одно поле {@code fence_type}. */
+   public enum Hall {
+      /** Коридор проходим насквозь. */
+      CLEAR("missing", true),
+      /** Решётка с проходом в два блока. */
+      GRATE("hole", true),
+      WALL("solid", true),
+      /** Завал из наростов до потолка: он вырастает и пропадает, поэтому на карту его не записываем. */
+      RUBBLE(null, false),
+      /** Вместо коридора застройка, половины этажа не соединены. */
+      BUILT("solid", false),
+      /** Лестница на этаж выше, верхний край у левого торца. */
+      STAIRS_LEFT("stairs_left", true),
+      STAIRS_RIGHT("stairs_right", true),
+      /** Яма: сюда выходит такая лестница с этажа ниже. */
+      PIT(null, false),
+      UNKNOWN(null, false);
+
+      /** Значение `fence_type` в базе карты или null, если отмечать нечего. */
+      final String mark;
+      final boolean sure;
+
+      Hall(String mark, boolean sure) {
+         this.mark = mark;
+         this.sure = sure;
+      }
+
+      public boolean stairs() {
+         return this == STAIRS_LEFT || this == STAIRS_RIGHT;
+      }
+
+      Hall opposite() {
+         return this == STAIRS_LEFT ? STAIRS_RIGHT : this == STAIRS_RIGHT ? STAIRS_LEFT : this;
+      }
+   }
+
    public record Sign(int x, int y, int z, String text) {
    }
 
@@ -70,7 +112,7 @@ public final class FloorRead {
     * @param leftStairs по левому пролёту можно подняться: лестница точно есть
     * @param farLeft лестница у левого торца, но с противоположной стороны: у верно повёрнутого корпуса такого не бывает
     * @param posts какие посты из {@link #POSTS} есть на этаже
-    * @param ramp лестница на этаж выше во всю ширину коридора: 1 — поднимается к правому торцу, -1 — к левому, 0 — её нет
+    * @param hall что стоит посреди коридора
     * @param signFloor этаж по табличкам или null, если их нет или они спорят друг с другом
     */
    public record Result(
@@ -85,7 +127,7 @@ public final class FloorRead {
       boolean farRight,
       boolean special,
       List<String> posts,
-      int ramp,
+      Hall hall,
       Integer signFloor,
       String signName
    ) {
@@ -115,7 +157,7 @@ public final class FloorRead {
             this.leftStairs,
             this.special,
             this.posts,
-            -this.ramp,
+            this.hall.opposite(),
             this.signFloor,
             this.signName
          );
@@ -191,8 +233,17 @@ public final class FloorRead {
    }
 
    public static byte classify(String state) {
+      if (state.contains("_bars")) {
+         return SOFT | BARS;
+      }
+
       if (AIR.matcher(state).find() || PASSABLE.matcher(state).find()) {
          return SOFT;
+      }
+
+      if (state.contains("bubble_column")) {
+         // Стоять в пузырях нельзя, но проплыть сквозь них можно, поэтому насквозь этаж проходим.
+         return DOOR;
       }
 
       if (DOORS.matcher(state).find()) {
@@ -220,7 +271,7 @@ public final class FloorRead {
       };
    }
 
-   private static double[] back(String direction, double x, double z) {
+   static double[] back(String direction, double x, double z) {
       return switch (direction) {
          case "down" -> new double[]{66.0 - x, 33.0 - z};
          case "right" -> new double[]{z, 33.0 - x};
@@ -292,7 +343,205 @@ public final class FloorRead {
          }
       }
 
-      return signs(direction, x0, z0, signs, new Result(exits, left, right, leftStairs, rightStairs, false, false, farLeft, farRight, hall < HALL_MIN, posts(g, x0, z0, w, h, floor), ramp(g, direction, x0, z0, floor), null, null));
+      boolean special = hall < HALL_MIN;
+      return signs(
+         direction,
+         x0,
+         z0,
+         signs,
+         new Result(
+            exits, left, right, leftStairs, rightStairs, false, false, farLeft, farRight, special, posts(g, x0, z0, w, h, floor), hall(new Plan(g, direction, x0, z0, floor), special), null, null
+         )
+      );
+   }
+
+   /** Клетки корпуса в его собственных координатах: u вдоль коридора, v поперёк, y от пола. */
+   private record Plan(Grid g, String direction, int x0, int z0, int floor) {
+      byte at(int u, int v, int y) {
+         double[] p = turn(this.direction, u + 0.5, v + 0.5);
+         return this.g.at((int)Math.floor(this.x0 + p[0]), this.floor + y, (int)Math.floor(this.z0 + p[1]));
+      }
+
+      boolean soft(int u, int v, int y) {
+         return (this.at(u, v, y) & SOFT) != 0;
+      }
+
+      boolean stand(int u, int v, int y) {
+         byte b = this.at(u, v, y - 1);
+         return b != 0 && (b & SOFT) == 0 && this.soft(u, v, y) && this.soft(u, v, y + 1);
+      }
+
+      /** Место на два блока в высоту, где игрок поместится, даже если дверь пока закрыта, а под ногами вода или пусто. */
+      boolean room(int u, int v, int y) {
+         byte a = this.at(u, v, y);
+         byte b = this.at(u, v, y + 1);
+         return (a & (SOFT | DOOR)) != 0 && (b & (SOFT | DOOR)) != 0 && ((a | b) & BARS) == 0;
+      }
+   }
+
+   private static Hall hall(Plan p, boolean special) {
+      int ramp = ramp(p.g(), p.direction(), p.x0(), p.z0(), p.floor());
+      if (ramp != 0) {
+         return ramp > 0 ? Hall.STAIRS_RIGHT : Hall.STAIRS_LEFT;
+      }
+
+      Hall middle = special ? null : middle(p);
+      if (middle != null) {
+         return middle;
+      }
+
+      if (!joined(p)) {
+         if (!loaded(p)) {
+            return Hall.UNKNOWN;
+         }
+
+         return special ? Hall.BUILT : Hall.RUBBLE;
+      }
+
+      if (special) {
+         return Hall.UNKNOWN;
+      }
+
+      return passable(p) ? Hall.CLEAR : pit(p) ? Hall.PIT : Hall.UNKNOWN;
+   }
+
+   /** Перегородка — один ряд блоков поперёк коридора от стены до стены, с обеих сторон от неё свободно. */
+   private static Hall middle(Plan p) {
+      int bars = 0;
+      int solid = 0;
+      int around = 0;
+      boolean gap = false;
+
+      for (int v = HALL_FROM; v <= HALL_TO; v++) {
+         for (int y = 0; y < 4; y++) {
+            byte b = p.at(CENTER, v, y);
+            if ((b & BARS) != 0) {
+               bars++;
+            } else if (b != 0 && (b & SOFT) == 0) {
+               solid++;
+            }
+
+            gap |= y < 3 && p.room(CENTER, v, y);
+            around += (p.soft(CENTER - 1, v, y) ? 1 : 0) + (p.soft(CENTER + 1, v, y) ? 1 : 0);
+         }
+      }
+
+      if (bars >= 8) {
+         return gap ? Hall.GRATE : Hall.WALL;
+      }
+
+      return solid == 20 && around >= 20 ? Hall.WALL : null;
+   }
+
+   /** Середина этажа прочитана целиком: издалека часть чанков может быть ещё не загружена. */
+   private static boolean loaded(Plan p) {
+      for (int u = 4; u <= 62; u++) {
+         for (int v = 8; v <= 20; v++) {
+            for (int y = 0; y < 4; y++) {
+               if (p.at(u, v, y) == 0) {
+                  return false;
+               }
+            }
+         }
+      }
+
+      return true;
+   }
+
+   /** Соединены ли половины этажа хоть как-нибудь, если открывать любые двери, плавать и не бояться упасть. */
+   private static boolean joined(Plan p) {
+      boolean[] seen = new boolean[66 * 33 * 7];
+      ArrayDeque<int[]> queue = new ArrayDeque<>();
+
+      for (int u = 4; u <= 24; u++) {
+         for (int v = 8; v <= 20; v++) {
+            enter(p, seen, queue, u, v, 0);
+         }
+      }
+
+      while (!queue.isEmpty()) {
+         int[] c = queue.poll();
+         if (c[0] >= 42 && c[0] <= 62 && c[1] >= 8 && c[1] <= 20 && c[2] <= 1) {
+            return true;
+         }
+
+         enter(p, seen, queue, c[0] + 1, c[1], c[2]);
+         enter(p, seen, queue, c[0] - 1, c[1], c[2]);
+         enter(p, seen, queue, c[0], c[1] + 1, c[2]);
+         enter(p, seen, queue, c[0], c[1] - 1, c[2]);
+         enter(p, seen, queue, c[0], c[1], c[2] + 1);
+         enter(p, seen, queue, c[0], c[1], c[2] - 1);
+      }
+
+      return false;
+   }
+
+   private static void enter(Plan p, boolean[] seen, ArrayDeque<int[]> queue, int u, int v, int y) {
+      if (u >= 0 && u < 66 && v >= 0 && v < 33 && y >= -1 && y < 6) {
+         int i = ((y + 1) * 33 + v) * 66 + u;
+         if (!seen[i] && p.room(u, v, y)) {
+            seen[i] = true;
+            queue.add(new int[]{u, v, y});
+         }
+      }
+   }
+
+   /** Можно ли пройти середину коридора пешком: шаг вверх на блок, вниз до двух. */
+   private static boolean passable(Plan p) {
+      boolean[] seen = new boolean[66 * 33 * 7];
+      ArrayDeque<int[]> queue = new ArrayDeque<>();
+
+      for (int u = 20; u <= 24; u++) {
+         for (int v = HALL_FROM; v <= HALL_TO; v++) {
+            step(p, seen, queue, u, v, 0);
+            step(p, seen, queue, u, v, 1);
+         }
+      }
+
+      while (!queue.isEmpty()) {
+         int[] c = queue.poll();
+         if (c[0] >= 42) {
+            return true;
+         }
+
+         for (int side = 0; side < 4; side++) {
+            for (int dy = 1; dy >= -2; dy--) {
+               step(p, seen, queue, c[0] + (side == 0 ? 1 : side == 1 ? -1 : 0), c[1] + (side == 2 ? 1 : side == 3 ? -1 : 0), c[2] + dy);
+            }
+         }
+      }
+
+      return false;
+   }
+
+   private static void step(Plan p, boolean[] seen, ArrayDeque<int[]> queue, int u, int v, int y) {
+      if (u >= 12 && u <= 54 && v >= HALL_FROM - 1 && v <= HALL_TO + 1 && y >= -1 && y < 4) {
+         int i = ((y + 1) * 33 + v) * 66 + u;
+         if (!seen[i] && p.stand(u, v, y)) {
+            seen[i] = true;
+            queue.add(new int[]{u, v, y});
+         }
+      }
+   }
+
+   /** Провал во всю ширину коридора: пола нет хотя бы три шага подряд. */
+   private static boolean pit(Plan p) {
+      int run = 0;
+
+      for (int u = 22; u <= 44; u++) {
+         boolean open = true;
+
+         for (int v = HALL_FROM; v <= HALL_TO; v++) {
+            open &= p.soft(u, v, -1) && p.soft(u, v, 0);
+         }
+
+         run = open ? run + 1 : 0;
+         if (run >= 3) {
+            return true;
+         }
+      }
+
+      return false;
    }
 
    /**
@@ -404,7 +653,7 @@ public final class FloorRead {
 
       Integer floor = floors.size() == 1 ? floors.keySet().iterator().next() : null;
       return new Result(
-         r.exits(), r.leftFree(), r.rightFree(), r.leftStairs(), r.rightStairs(), liftLeft, liftRight, r.farLeft(), r.farRight(), r.special(), r.posts(), r.ramp(), floor, name
+         r.exits(), r.leftFree(), r.rightFree(), r.leftStairs(), r.rightStairs(), liftLeft, liftRight, r.farLeft(), r.farRight(), r.special(), r.posts(), r.hall(), floor, name
       );
    }
 

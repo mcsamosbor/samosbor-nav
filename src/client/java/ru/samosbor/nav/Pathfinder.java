@@ -21,12 +21,35 @@ public final class Pathfinder {
    private static final long SLIME_MS = 150L;
    private static boolean ignoreDetours;
    private static boolean ignoreSlime;
+   private static boolean ignoreWalls;
+   private static final String HALL_VIA = "лестница посреди коридора";
    private static final List<String> DOORS = List.of("up_left", "up_right", "right", "down_right", "down_left", "left");
 
    private Pathfinder() {
    }
 
    public static List<Pathfinder.Packed> find(
+      int fromId, int fromFloor, String destKind, int destId, String destType, Integer destFloor, int[] avoid, int elevMode
+   ) {
+      List<Pathfinder.Packed> found = search(fromId, fromFloor, destKind, destId, destType, destFloor, avoid, elevMode);
+      if (!found.isEmpty() || ignoreWalls || MapData.BLOCKS.stream().noneMatch(b -> !b.fences.isEmpty())) {
+         return found;
+      }
+
+      // Карта отмечена не вся: лучше путь через перегородку с предупреждением, чем никакого.
+      ignoreWalls = true;
+
+      try {
+         found = search(fromId, fromFloor, destKind, destId, destType, destFloor, avoid, elevMode);
+      } finally {
+         ignoreWalls = false;
+      }
+
+      found.forEach(p -> p.wall = true);
+      return found;
+   }
+
+   private static List<Pathfinder.Packed> search(
       int fromId, int fromFloor, String destKind, int destId, String destType, Integer destFloor, int[] avoid, int elevMode
    ) {
       Map<String, List<Pathfinder.Edge>> map = build(avoid, elevMode, fromId, fromFloor, destId);
@@ -206,7 +229,7 @@ public final class Pathfinder {
                      String s1 = node(mapdata$block1.id, k, mapdata$flight.pos);
                      map1.computeIfAbsent(s1, x -> new ArrayList<>());
                      if (!mapdata$block1.flightBlocked(k, mapdata$flight.pos)) {
-                        link(map1, s, s1, walk(f, MapData.alongT(mapdata$block1, mapdata$flight.pos)), "access", "", mapdata$flight.pos, mapdata$flight.pos);
+                        hub(map1, mapdata$block1, k, s1, mapdata$flight.pos, walk(f, MapData.alongT(mapdata$block1, mapdata$flight.pos)), startId, startFloor);
                      }
                   }
                }
@@ -244,11 +267,35 @@ public final class Pathfinder {
          addDoor(map1, map2, map.get(mapdata$link.toId), mapdata$link.toId, mapdata$link.toFloor, mapdata$link.toPos, startId, startFloor, f1);
       }
 
+      for (MapData.Block b : MapData.BLOCKS) {
+         for (int slot : b.fences.keySet()) {
+            // Лестница посреди коридора работает как ещё один пролёт, только её низ и верх в разных половинах.
+            if (b.hallStairs(slot) != null && map1.containsKey(node(b.id, slot)) && map1.containsKey(node(b.id, slot + 1))) {
+               addDoor(map1, map2, b, b.id, slot, MapData.HALL_FOOT, startId, startFloor, f1);
+               addDoor(map1, map2, b, b.id, slot + 1, MapData.HALL_TOP, startId, startFloor, f1);
+               link(
+                  map1,
+                  doorNode(b.id, slot, MapData.HALL_FOOT),
+                  doorNode(b.id, slot + 1, MapData.HALL_TOP),
+                  flightCost(HALL_VIA, elevMode),
+                  "flight",
+                  HALL_VIA,
+                  MapData.HALL,
+                  MapData.HALL
+               );
+            }
+         }
+      }
+
       for (List<String> list : map2.values()) {
          for (int i1 = 0; i1 < list.size(); i1++) {
             for (int j1 = i1 + 1; j1 < list.size(); j1++) {
                int k1 = keyId(list.get(i1));
                MapData.Block mapdata$block4 = map.get(k1);
+               if (apart(mapdata$block4, keyFloor(list.get(i1)), doorPos(list.get(i1)), doorPos(list.get(j1)))) {
+                  continue;
+               }
+
                float f2 = MapData.alongT(mapdata$block4, doorPos(list.get(i1)));
                float f3 = MapData.alongT(mapdata$block4, doorPos(list.get(j1)));
                link(map1, list.get(i1), list.get(j1), walk(f2, f3), "access", "", "", "");
@@ -398,10 +445,10 @@ public final class Pathfinder {
             if (!adj.containsKey(s1)) {
                float f = id == startId && floor == startFloor ? startT : 0.5F;
                float f1 = MapData.alongT(b, pos);
-               link(adj, s, s1, walk(f, f1), "access", "", pos, pos);
+               hub(adj, b, floor, s1, pos, walk(f, f1), startId, startFloor);
                if (!b.flights.isEmpty()) {
                   for (MapData.Flight mapdata$flight : b.flights) {
-                     if (!b.flightBlocked(floor, mapdata$flight.pos)) {
+                     if (!b.flightBlocked(floor, mapdata$flight.pos) && !apart(b, floor, pos, mapdata$flight.pos)) {
                         link(
                            adj,
                            s1,
@@ -420,6 +467,72 @@ public final class Pathfinder {
             }
          }
       }
+   }
+
+   /** Середина этажа связывает всё, но на разрезанном этаже через неё не пройти: там она только начало или конец пути. */
+   private static void hub(Map<String, List<Pathfinder.Edge>> adj, MapData.Block b, int floor, String spot, String pos, int w, int startId, int startFloor) {
+      String s = node(b.id, floor);
+      if (ignoreWalls || !b.split(floor)) {
+         link(adj, s, spot, w, "access", "", pos, pos);
+         return;
+      }
+
+      adj.computeIfAbsent(spot, x -> new ArrayList<>()).add(new Pathfinder.Edge(s, w, "access", "", pos, pos));
+      if (b.id == startId && floor == startFloor) {
+         String mine = playerHalf(b, floor);
+         String half = b.half(floor, pos);
+         if (mine == null || half == null || mine.equals(half)) {
+            adj.computeIfAbsent(s, x -> new ArrayList<>()).add(new Pathfinder.Edge(spot, w, "access", "", pos, pos));
+         }
+      }
+   }
+
+   /** Двери и пролёты по разные стороны перегородки. */
+   private static boolean apart(MapData.Block b, int floor, String pos, String pos1) {
+      if (ignoreWalls || b == null || !b.split(floor)) {
+         return false;
+      }
+
+      String half = b.half(floor, pos);
+      String half1 = b.half(floor, pos1);
+      return half != null && half1 != null && !half.equals(half1);
+   }
+
+   /** В какой половине разрезанного этажа стоит игрок, или null, если он не на нём. */
+   static String playerHalf(MapData.Block b, int slot) {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft == null || minecraft.player == null || !b.split(slot)) {
+         return null;
+      }
+
+      double x = minecraft.player.getX();
+      double y = minecraft.player.getY();
+      double z = minecraft.player.getZ();
+      WorldGuess.Hit hit = WorldGuess.guess(x, y, z);
+      if (hit == null || hit.block.id != b.id || hit.localFloor != slot) {
+         return null;
+      }
+
+      double u = Geom.alongHall(b, x, z);
+      double floor = GridConfig.y0 + (double)(b.layer + slot - GridConfig.layer0) * GridConfig.floorH;
+      if (b.hallStairs(slot) != null && y > floor + 0.8 && u > 24.0 && u < 42.0) {
+         // Стоит на самой лестнице: её верх уже за серединой, но сойти вниз можно только в свою половину.
+         return b.half(slot, MapData.HALL_FOOT);
+      }
+
+      return u < 33.5 ? "left" : "right";
+   }
+
+   /** Следующий шаг начинается за перегородкой: по этому этажу к нему не выйти. */
+   static boolean behindWall(RouteState.Step step, WorldGuess.Hit hit) {
+      if (step == null || step.fromId != hit.block.id || step.fromFloor != hit.localFloor || !hit.block.split(hit.localFloor)) {
+         return false;
+      }
+
+      String pos = MapData.HALL.equals(step.fromPos) ? (step.toFloor > step.fromFloor ? MapData.HALL_FOOT : MapData.HALL_TOP) : step.fromPos;
+      String half = hit.block.half(hit.localFloor, pos);
+      String mine = playerHalf(hit.block, hit.localFloor);
+      return half != null && mine != null && !half.equals(mine);
    }
 
    private static String doorNode(int id, int floor, String pos) {
@@ -445,6 +558,7 @@ public final class Pathfinder {
             WorldGuess.Hit worldguess$hit = WorldGuess.guess(d0, minecraft.player.getY(), d1);
             if (worldguess$hit != null && worldguess$hit.block.id == fromId && worldguess$hit.localFloor == fromFloor) {
                double[] adouble = Geom.fromWorldXZ(d0, d1);
+               boolean hall = Geom.acrossHall(mapdata$block, d0, d1) > 12.5;
                String s = null;
                double d2 = Double.MAX_VALUE;
 
@@ -452,7 +566,8 @@ public final class Pathfinder {
                   double[] adouble1 = Geom.flight(mapdata$block, mapdata$flight.pos);
                   double d3 = Math.abs(adouble[0] - adouble1[0]);
                   double d4 = Math.abs(adouble[1] - adouble1[1]);
-                  if (d3 <= 0.25 && d4 <= 0.25) {
+                  // Коридор рядом с заваленной лестницей — ещё не лестница: иначе из этого тупика пути нет.
+                  if (d3 <= 0.25 && d4 <= 0.25 && !(hall && mapdata$block.flightBlocked(fromFloor, mapdata$flight.pos))) {
                      double d5 = d3 + d4;
                      if (d5 < d2) {
                         d2 = d5;
@@ -887,6 +1002,8 @@ public final class Pathfinder {
       public String destFloor = "";
       public int destId;
       public String violated = "";
+      /** По отметкам на карте туда не пройти: путь построен так, будто перегородок в коридорах нет. */
+      public boolean wall;
       public String tag = "";
       /** Узлы графа, по которым идёт путь. */
       List<String> nodes = List.of();

@@ -76,10 +76,7 @@ final class FloorCheck {
          out.add(new Finding(Level.FIX, null, null, "на табличке корпус " + r.signName() + ", на карте " + b.name));
       }
 
-      if (r.ramp() != 0) {
-         // На сайте такую лестницу пока нечем обозначить, поэтому это только подсказка.
-         out.add(new Finding(Level.INFO, null, null, "посреди коридора лестница на этаж выше, верхний край " + side(b.direction, r.ramp() > 0 ? "right" : "left")));
-      }
+      hall(out, b, slot, r.hall());
 
       int floor = b.displayNumber(slot);
 
@@ -94,6 +91,41 @@ final class FloorCheck {
       }
 
       return out;
+   }
+
+   /** Перегородка, решётка, завал или лестница посреди коридора. */
+   private static void hall(List<Finding> out, MapData.Block b, int slot, FloorRead.Hall hall) {
+      String mark = b.fence(slot);
+      if (hall == FloorRead.Hall.PIT && b.hallStairs(slot - 1) == null) {
+         out.add(new Finding(Level.INFO, null, null, "посреди коридора яма во всю ширину: пол провалился или это лестница с этажа ниже"));
+      } else if (hall == FloorRead.Hall.RUBBLE) {
+         out.add(new Finding(Level.INFO, null, null, "посреди коридора завал, сейчас насквозь не пройти"));
+      }
+
+      if (hall.mark == null || hall.mark.equals(mark == null ? "missing" : mark)) {
+         return;
+      }
+
+      String what = switch (hall) {
+         case CLEAR -> "свободно";
+         case GRATE -> "решётка с проходом";
+         case WALL -> "глухая перегородка";
+         case BUILT -> "застройка, насквозь не пройти";
+         default -> "лестница на этаж выше, верхний край " + side(b.direction, hall == FloorRead.Hall.STAIRS_LEFT ? "left" : "right");
+      };
+      String now = switch (mark == null ? "missing" : mark) {
+         case "missing" -> "не отмечено";
+         case "hole" -> "решётка с проходом";
+         case "solid" -> "глухая перегородка";
+         default -> "лестница";
+      };
+      JsonObject edit = new JsonObject();
+      edit.addProperty("kind", "fence");
+      edit.addProperty("slot", slot);
+      edit.add("was", mark == null ? JsonNull.INSTANCE : new JsonPrimitive(mark));
+      edit.addProperty("set", hall.mark);
+      // Решёткой картографы отмечали и другое, например яму, поэтому стирать её стоит только своими глазами.
+      out.add(new Finding(Level.FIX, edit, null, !hall.sure || hall == FloorRead.Hall.CLEAR && "hole".equals(mark), "посреди коридора " + what + ", на карте " + now));
    }
 
    static boolean unmarked(MapData.Block b, int slot, FloorRead.Result r, String type) {

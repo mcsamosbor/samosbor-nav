@@ -569,10 +569,7 @@ final class FixList {
       JsonArray posts = new JsonArray();
       r.posts().forEach(posts::add);
       o.add("posts", posts);
-      if (r.ramp() != 0) {
-         o.addProperty("ramp", r.ramp());
-      }
-
+      o.addProperty("hall", r.hall().name().toLowerCase());
       o.addProperty("sign_floor", r.signFloor());
       o.addProperty("sign_name", r.signName());
       return o;
@@ -593,7 +590,8 @@ final class FixList {
          o.get("far_right").getAsBoolean(),
          o.get("special").getAsBoolean(),
          o.getAsJsonArray("posts").asList().stream().map(JsonElement::getAsString).toList(),
-         o.has("ramp") ? o.get("ramp").getAsInt() : 0,
+         // В записях до 1.5.1 коридор не проверялся: о нём судим, когда игрок пройдёт там снова.
+         o.has("hall") ? FloorRead.Hall.valueOf(o.get("hall").getAsString().toUpperCase()) : FloorRead.Hall.UNKNOWN,
          o.get("sign_floor").isJsonNull() ? null : o.get("sign_floor").getAsInt(),
          o.get("sign_name").isJsonNull() ? null : o.get("sign_name").getAsString()
       );

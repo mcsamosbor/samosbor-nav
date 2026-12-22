@@ -199,6 +199,16 @@ public final class BlockCard {
          list.add(new BlockCard.Row(SiteBlock.iconOf(mapdata$flight.type), flag ? s : s + " · на этом этаже нет", flag));
       }
 
+      if (b.hallStairs(slot) != null) {
+         list.add(new BlockCard.Row("stairs", "посреди коридора лестница вверх", true));
+      } else if (b.hallStairs(slot - 1) != null) {
+         list.add(new BlockCard.Row("stairs", "посреди коридора лестница вниз", true));
+      } else if ("solid".equals(b.fence(slot))) {
+         list.add(new BlockCard.Row("board", "посреди коридора не пройти", true));
+      } else if ("hole".equals(b.fence(slot))) {
+         list.add(new BlockCard.Row("board", "посреди коридора решётка с проходом", true));
+      }
+
       Set<String> set = new HashSet<>();
 
       for (MapData.Link mapdata$link : MapData.LINKS) {

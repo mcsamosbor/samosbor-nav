@@ -35,6 +35,11 @@ import net.minecraft.client.Minecraft;
 
 @Environment(EnvType.CLIENT)
 public final class MapData {
+   /** Пролёт посреди коридора: у корпуса он не общий, а свой на каждой паре этажей. */
+   public static final String HALL = "hall_flight";
+   /** Низ и верх такой лестницы: на нижнем и на верхнем этаже они в разных половинах коридора. */
+   static final String HALL_FOOT = "hall_foot";
+   static final String HALL_TOP = "hall_top";
    private static final String API = "https://ywjyqxjowzaxnqipktfj.supabase.co";
    private static final String KEY = "sb_publishable_rLlqUor9OeTy_EkqFUBZhQ_rb5ON9aY";
    private static final int PAGE = 64;
@@ -877,6 +882,11 @@ public final class MapData {
                if (map1 != null) {
                   b.passages.put(i, map1);
                }
+
+               String s = str(jsonobject, "fence_type", null);
+               if (s != null && !s.isEmpty()) {
+                  b.fences.put(i, s);
+               }
             }
          }
       }
@@ -1128,6 +1138,42 @@ public final class MapData {
       public final List<MapData.Place> places = new ArrayList<>();
       public final Map<Integer, Map<String, String>> flightStatus = new HashMap<>();
       public final Map<Integer, Map<String, String>> passages = new HashMap<>();
+      /** Слот → что стоит посреди коридора: значение {@code fence_type} сайта. */
+      public final Map<Integer, String> fences = new HashMap<>();
+
+      /** Что стоит посреди коридора: missing, hole, solid, stairs_left, stairs_right или null, если на сайте не отмечали. */
+      public String fence(int slot) {
+         return this.fences.get(slot);
+      }
+
+      /** Лестница посреди коридора с этого слота на следующий: торец, у которого её верх, или null. */
+      public String hallStairs(int slot) {
+         String s = this.fences.get(slot);
+         return "stairs_left".equals(s) ? "left" : "stairs_right".equals(s) ? "right" : null;
+      }
+
+      /**
+       * Половины этажа не соединены: посреди коридора глухая перегородка, лестница или яма от лестницы с этажа ниже.
+       * Если пролётов по краям нет, о половинах судить нельзя.
+       */
+      public boolean split(int slot) {
+         return ("solid".equals(this.fence(slot)) || this.hallStairs(slot) != null || this.hallStairs(slot - 1) != null)
+            && this.flights.stream().anyMatch(f -> half(f.pos) != null);
+      }
+
+      /** В какой половине разрезанного этажа эта дверь или пролёт: left, right или null. */
+      public String half(int slot, String pos) {
+         if (HALL_FOOT.equals(pos)) {
+            String top = this.hallStairs(slot);
+            return top == null ? null : "left".equals(top) ? "right" : "left";
+         }
+
+         return HALL_TOP.equals(pos) ? this.hallStairs(slot - 1) : half(pos);
+      }
+
+      private static String half(String pos) {
+         return pos == null ? null : pos.contains("left") ? "left" : pos.contains("right") ? "right" : null;
+      }
 
       public int extraSlots() {
          return this.extraSlotsBelow(Integer.MAX_VALUE);

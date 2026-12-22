@@ -234,7 +234,7 @@ final class AliceNav {
       lastClimbKey = sx;
       int j = hit != null && hit.block.id == s.fromId ? hit.localFloor : s.fromFloor;
       boolean flag = s.toFloor > j || s.toFloor == j && s.toFloor > s.fromFloor;
-      return (flag ? "поднимись на " : "спустись на ") + num(i) + " " + floorWord(i);
+      return (flag ? "поднимись на " : "спустись на ") + num(i) + " " + floorWord(i) + (MapData.HALL.equals(s.fromPos) ? " по лестнице посреди коридора" : "");
    }
 
    private static String floorWord(int n) {

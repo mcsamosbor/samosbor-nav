@@ -227,6 +227,17 @@ public final class MapDraw {
                   return List.of();
                }
             } else if ("flight".equals(pathfinder$step.kind)) {
+               if (mapdraw$visit.flightStep >= 0) {
+                  // Второй пролёт в том же корпусе: например, перегородку обходят этажом выше.
+                  list.add(mapdraw$visit);
+                  list2.add(mapdraw$visit.flightStep);
+                  list1.add(pathfinder$step);
+                  mapdraw$visit = visit(cells, pathfinder$step.fromId, pathfinder$step.fromFloor);
+                  if (mapdraw$visit == null) {
+                     return List.of();
+                  }
+               }
+
                mapdraw$visit.floorOut = pathfinder$step.toFloor;
                mapdraw$visit.via = pathfinder$step.via;
                mapdraw$visit.flightPos = pathfinder$step.fromPos;
@@ -244,7 +255,14 @@ public final class MapDraw {
          }
 
          for (int l = 0; l + 1 < list.size() && l < list1.size(); l++) {
-            doors(list.get(l), list.get(l + 1), list1.get(l).fromPos, list1.get(l).toPos);
+            if ("flight".equals(list1.get(l).kind)) {
+               MapDraw.Visit a = list.get(l);
+               MapDraw.Visit b = list.get(l + 1);
+               b.inC = Geom.onSpine(b.b, Geom.flight(a.b, pickFlightPos(a)));
+               b.in = b.cells.px(b.inC[0], b.inC[1]);
+            } else {
+               doors(list.get(l), list.get(l + 1), list1.get(l).fromPos, list1.get(l).toPos);
+            }
          }
 
          lanes(list);
@@ -449,6 +467,10 @@ public final class MapDraw {
 
    private static String pickFlightPos(MapDraw.Visit v) {
       MapData.Block mapdata$block = v.b;
+      if (MapData.HALL.equals(v.flightPos)) {
+         return v.flightPos;
+      }
+
       if (mapdata$block.flights.isEmpty()) {
          return "";
       }
@@ -558,6 +580,10 @@ public final class MapDraw {
       for (MapDraw.Visit mapdraw$visit2 : vs) {
          if (mapdraw$visit2.b.id == youId) {
             if (youFloor == Integer.MIN_VALUE || mapdraw$visit2.floorIn == youFloor || mapdraw$visit2.floorOut == youFloor) {
+               if (mapdraw$visit2.cur && !mapdraw$visit2.done) {
+                  return mapdraw$visit2;
+               }
+
                mapdraw$visit = mapdraw$visit2;
                if (!mapdraw$visit2.done || mapdraw$visit2.cur) {
                   mapdraw$visit1 = mapdraw$visit2;
@@ -604,6 +630,8 @@ public final class MapDraw {
             add(v.pts, spineC(v, adouble));
             add(v.pts, spineC(v, v.outC));
             add(v.pts, v.out);
+         } else if (!v.goal) {
+            add(v.pts, spineC(v, adouble));
          }
 
          v.hub = aint1;
@@ -1129,7 +1157,9 @@ public final class MapDraw {
                MapDraw.Visit mapdraw$visit = worldVisit(mapdata$block, act.fromFloor, act.toFloor);
                mapdraw$visit.via = viaOf(act.sub);
                mapdraw$visit.flightPos = act.fromPos != null ? act.fromPos : "";
-               return Geom.toWorld(Geom.landing(mapdata$block, pickFlightPos(mapdraw$visit)));
+               return Geom.toWorld(
+                  MapData.HALL.equals(act.fromPos) ? hallStairsAim(act, mapdata$block, px, pz) : Geom.landing(mapdata$block, pickFlightPos(mapdraw$visit))
+               );
             }
          } catch (RuntimeException runtimeexception) {
             return null;
@@ -1137,6 +1167,24 @@ public final class MapDraw {
       } else {
          return null;
       }
+   }
+
+   /** К лестнице посреди коридора ведём сначала к ближнему краю, а с неё — к дальнему. */
+   private static double[] hallStairsAim(RouteState.Step act, MapData.Block b, double px, double pz) {
+      boolean up = act.toFloor > act.fromFloor;
+      String side = b.hallStairs(Math.min(act.fromFloor, act.toFloor));
+      double[] near = Geom.hallEdge(b, side, !up);
+      double[] far = Geom.hallEdge(b, side, up);
+      if (Double.isNaN(px) || Double.isNaN(pz)) {
+         return near;
+      }
+
+      double[] p = Geom.toWorld(near);
+      double[] q = Geom.toWorld(far);
+      double me = Geom.alongHall(b, px, pz);
+      double from = Geom.alongHall(b, p[0], p[1]);
+      double to = Geom.alongHall(b, q[0], q[1]);
+      return (me - from) * (to - from) > 0.0 ? far : near;
    }
 
    private static double[] hallAim(RouteState.Step act, MapData.Block from, MapData.Block to, double px, double pz) {

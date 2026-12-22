@@ -9,6 +9,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 @Environment(EnvType.CLIENT)
 public final class SiteBlock {
+   private static final int FENCE = 0xFFC8BFA8;
    private static final int ON = -1;
    private static final int WALL = -9541020;
    private static final float BLOCKED = 0.35F;
@@ -141,6 +142,7 @@ public final class SiteBlock {
       }
 
       tunnels(g, b, r, slot, hud);
+      middle(g, b, r, slot, k, hud);
       boolean flag = flightOf(b, "middle_flight") != null;
       if (flag) {
          int l = (r[0] + r[2]) / 2;
@@ -368,6 +370,42 @@ public final class SiteBlock {
                g.fill(i4 - j1, j3, i4, k3, -9541020);
             }
          }
+      }
+   }
+
+   /** Что стоит посреди коридора: перегородка, решётка с проходом или лестница. */
+   private static void middle(GuiGraphicsExtractor g, MapData.Block b, int[] r, int slot, int icon, boolean hud) {
+      boolean hole = "hole".equals(b.fence(slot));
+      String stairs = b.hallStairs(slot) != null ? b.hallStairs(slot) : b.hallStairs(slot - 1);
+      if (Math.min(r[2] - r[0], r[3] - r[1]) < (hud ? 10 : 18) || !hole && stairs == null && !"solid".equals(b.fence(slot))) {
+         return;
+      }
+
+      Geom.Grid grid = grid(b, r);
+      int band = hallBand(grid.zoom, hud);
+      int[] c = grid.px(Geom.onSpine(b, Geom.center(b)));
+      int t = hud ? 1 : 2;
+      int from = (b.vertical() ? c[0] : c[1]) - band / 2 - 2;
+      int to = from + band + 4;
+      int gap = hole && stairs == null ? Math.max(3, band / 2) : 0;
+      int middle = (from + to - gap) / 2;
+
+      for (int[] part : gap == 0 ? new int[][]{{from, to}} : new int[][]{{from, middle}, {middle + gap, to}}) {
+         if (b.vertical()) {
+            g.fill(part[0], c[1] - t / 2, part[1], c[1] - t / 2 + t, FENCE);
+         } else {
+            g.fill(c[0] - t / 2, part[0], c[0] - t / 2 + t, part[1], FENCE);
+         }
+      }
+
+      if (stairs != null && icon >= 4) {
+         // Напротив значков обычных лестниц всегда свободно.
+         double[] p = Geom.center(b);
+         double[] q = Geom.middle(b);
+         int[] at = grid.px(2.0 * p[0] - q[0], 2.0 * p[1] - q[1]);
+         int s = Math.min(icon, hud ? 7 : 12);
+         g.fill(at[0] - s / 2 - 1, at[1] - s / 2 - 1, at[0] - s / 2 + s + 1, at[1] - s / 2 + s + 1, Ui.mix(-16316144, Style.cell(b), 0.3F));
+         drawIcon(g, "stairs", at[0] - s / 2, at[1] - s / 2, s, -1, hud, true);
       }
    }
 

@@ -150,9 +150,10 @@ public final class FloorWatch {
             .orElse(List.of());
          out.add(new Line(area.title(), HEAD));
          if (r.special()) {
-            out.add(new Line("этаж без коридора: вижу только двери", WEAK));
+            boolean halves = r.hall().stairs() || r.hall() == FloorRead.Hall.WALL;
+            out.add(new Line(halves ? "коридор перегорожен: вижу только двери" : "этаж без коридора: вижу только двери", WEAK));
             // Вместо коридора обычно что-то есть: известное место или вид, которого на сайте ещё нет.
-            if (r.ramp() == 0 && b.places.stream().noneMatch(p -> b.placeOnSlot(p, slot))) {
+            if (!halves && b.places.stream().noneMatch(p -> b.placeOnSlot(p, slot))) {
                out.add(new Line("что здесь, на карте не отмечено: J, «Отметить место»", FIX));
             }
          }
